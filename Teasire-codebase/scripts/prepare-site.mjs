@@ -76,7 +76,7 @@ const structured = (data) =>
   ) +
   "</script>";
 const shop = siteConfig.business || {};
-const shopData =
+const shopData = () =>
   structured({ "@type": "WebSite", name: "Teasire", url: origin + "/" }) +
   structured({
     "@type": "Organization",
@@ -94,12 +94,12 @@ const shopData =
           },
         }
       : {}),
-    ...(siteConfig.whatsappNumber
+    ...(shopPhone
       ? {
           contactPoint: {
             "@type": "ContactPoint",
             contactType: "customer service",
-            telephone: "+" + siteConfig.whatsappNumber,
+            telephone: "+" + shopPhone,
           },
         }
       : {}),
@@ -146,11 +146,29 @@ const makeContext = (page, file, product) =>
     localStorage: { getItem: () => null },
     matchMedia: () => ({ matches: true }),
     URLSearchParams,
+    // Checks the Touch ’n Go payment link the same way the browser does.
+    URL,
     siteConfig,
   });
 const inventory = makeContext("home", "index.html");
 vm.runInContext(renderSource, inventory);
 const teas = vm.runInContext("teas", inventory);
+// The shop's WhatsApp number from config/business.json, checked as site.js
+// checks it; empty when there is none.
+const shopPhone = vm.runInContext("pagePay.phone", inventory);
+// The DuitNow QR picture the bag page shows (pagePay.qr): stop before
+// publishing a payment card whose QR is missing, and say when the one named in
+// config/business.json can't be used.
+const shopQr = vm.runInContext("pagePay.qr", inventory),
+  tng = siteConfig.touchNGo || {};
+if (shopQr && !fs.existsSync(path.join(dist, shopQr)))
+  throw new Error(
+    `The DuitNow QR picture dist/${shopQr} (touchNGo.qrImage in config/business.json) is missing.`,
+  );
+if (tng.enabled && tng.merchantName && tng.qrImage && !shopQr)
+  console.warn(
+    `touchNGo.qrImage "${tng.qrImage}" is not shown: it must be a file under assets/ named with letters, digits, - _ . and / only.`,
+  );
 // Phones are served smaller copies of each photo, and a shared link shows a
 // wide picture of the tea (or of three teas, for the other pages); stop before
 // publishing broken images.
@@ -252,14 +270,16 @@ for (const file of fs
     ? tea.name + " (" + tea.blend.replaceAll(" · ", ", ") + ")"
     : "Three Teasire teas in glassware, with their flowers, fruit and tea leaves";
   // Left out of search results and the sitemap: the bag, the template for each
-  // tea's page, the page for a missing address, and pages hidden for now
-  // (Aroma Bags, until the collection is confirmed; it is also left out of the
-  // menus in site.js).
+  // tea's page, the page for a missing address, and pages hidden until they
+  // are ready (Aroma Bags, Subscriptions and Gifts; the first two are also
+  // left out of the menus in site.js). See "Hidden pages" in the README.
   const noindex = [
     "checkout.html",
     "product.html",
-    "aroma.html",
     "404.html",
+    "aroma.html",
+    "subscriptions.html",
+    "gifts.html",
   ].includes(file);
   // GitHub Pages shows 404.html for any missing address, however deep, so its
   // links, files and pictures are all read from the site's own folder.
@@ -269,7 +289,7 @@ for (const file of fs
       : "";
   let body = markup.replace(
     '<main id="main-content" tabindex="-1">',
-    '<noscript><div class="no-script">Explore our <a href="flower-tea.html">flower teas</a> and <a href="fruit-tea.html">fruit teas</a>. Enable JavaScript for blending and your bag, or <a href="https://wa.me/60126769675">contact Teasire on WhatsApp</a>.</div></noscript><main id="main-content" tabindex="-1">',
+    `<noscript><div class="no-script">Explore our <a href="flower-tea.html">flower teas</a> and <a href="fruit-tea.html">fruit teas</a>. Enable JavaScript for blending and your bag${shopPhone ? `, or <a href="https://wa.me/${shopPhone}">contact Teasire on WhatsApp</a>` : ""}.</div></noscript><main id="main-content" tabindex="-1">`,
   );
   const images = [...body.matchAll(/<img[^>]*src="([^"]+)"[^>]*>/g)];
   for (const [tag, src] of images) {
@@ -280,7 +300,7 @@ for (const file of fs
     body = body.replace(tag, tag.replace(">", attrs + ">"));
   }
   // Meaningful initial HTML is served before the interactive script starts.
-  html = `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${base}<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="theme-color" content="#ffffff">${base ? "" : `<link rel="canonical" href="${origin}/${file}">`}${noindex ? '<meta name="robots" content="noindex,follow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="Teasire"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${origin}/${file}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(imageAlt)}"><meta name="twitter:card" content="summary_large_image">${tea ? teaData(tea, origin + "/" + file, origin + "/assets/clean/" + tea.image + ".webp") : file === "index.html" ? shopData : ""}<link rel="icon" type="image/png" sizes="192x192" href="assets/teasire-tab-icon.png"><link rel="apple-touch-icon" href="assets/teasire-touch-icon.png">${base ? transitionHead.replace(waitForContent, "") : transitionHead}${file === "index.html" ? heroHead : ""}<link rel="stylesheet" href="${versioned("site.css")}"><link rel="stylesheet" href="${versioned("enhancements.css")}"><script src="${versioned("site.js")}" defer></script></head><body data-page="${page}"${product ? ' data-product="' + product + '"' : ""}${tea ? ' data-series="' + tea.series + '"' : ""}>${body}</body></html>\n`;
+  html = `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${base}<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="theme-color" content="#ffffff">${base ? "" : `<link rel="canonical" href="${origin}/${file}">`}${noindex ? '<meta name="robots" content="noindex,follow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="Teasire"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${origin}/${file}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(imageAlt)}"><meta name="twitter:card" content="summary_large_image">${tea ? teaData(tea, origin + "/" + file, origin + "/assets/clean/" + tea.image + ".webp") : file === "index.html" ? shopData() : ""}<link rel="icon" type="image/png" sizes="192x192" href="assets/teasire-tab-icon.png"><link rel="apple-touch-icon" href="assets/teasire-touch-icon.png">${base ? transitionHead.replace(waitForContent, "") : transitionHead}${file === "index.html" ? heroHead : ""}<link rel="stylesheet" href="${versioned("site.css")}"><link rel="stylesheet" href="${versioned("enhancements.css")}"><script src="${versioned("site.js")}" defer></script></head><body data-page="${page}"${product ? ' data-product="' + product + '"' : ""}${tea ? ' data-series="' + tea.series + '"' : ""}>${body}</body></html>\n`;
   fs.writeFileSync(p, html);
   pageCount++;
   if (!noindex) urls.push(origin + "/" + file);

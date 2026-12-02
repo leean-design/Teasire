@@ -28,7 +28,6 @@
     "builder",
     "about",
     "discover",
-    "subscriptions",
     "checkout",
   ];
   let clicked = null;
