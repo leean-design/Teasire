@@ -167,24 +167,29 @@ const brewGuides = {
 // The tea leaf in a blend ("green tea"), if it is one of those above.
 const teaLeaf = (t) =>
   t.ingredients
-    .map((name) => name.toLowerCase())
+    .map((name) => name.trim().toLowerCase())
     .find((name) => Object.keys(brewGuides).includes(name));
+// Whether a blend has tea leaves of any kind: an ingredient with the word
+// "tea" in it, white tea too.
+const hasTeaLeaves = (t) => t.ingredients.some((name) => /\btea\b/i.test(name));
 // "Use one teabag per cup (about 200 ml). Steep in 80°C water for 2–3
 // minutes." Empty for a tea whose leaf has no guide above, so a new kind of
 // tea never gets the wrong one.
 const brewText = (t) => {
-  const leaf = teaLeaf(t) || (t.caffeine === false ? "no tea leaves" : "");
+  const leaf =
+    teaLeaf(t) ||
+    (t.caffeine === false && !hasTeaLeaves(t) ? "no tea leaves" : "");
   const { temp, time } = { ...brewGuides[leaf], ...t.brew };
   return temp && time
-    ? `Use one teabag per cup (about 200\u00a0ml). Steep in ${temp}°C water for ${time} minutes.`
+    ? `Use one teabag per cup (about 200\u00a0ml). Steep in ${temp}°C water for ${time} ${String(time) === "1" ? "minute" : "minutes"}.`
     : "";
 };
 // Tea leaves have caffeine; flowers and fruit alone have none. Only a tea
-// marked caffeine: false, with no tea leaf in its ingredients, is called
-// caffeine-free, and a tea with neither a known leaf nor that mark says
-// nothing about caffeine rather than guess.
+// marked caffeine: false, with no tea leaves in its ingredients, is called
+// caffeine-free, and a tea with neither tea leaves nor that mark says nothing
+// about caffeine rather than guess.
 const caffeineText = (t) =>
-  t.caffeine || teaLeaf(t)
+  t.caffeine || hasTeaLeaves(t)
     ? "Contains caffeine."
     : t.caffeine === false
       ? "Naturally caffeine-free."
@@ -507,7 +512,8 @@ const receiptText = (order) =>
 // checks are made in one place.
 function payInfo(config) {
   const tng = config?.touchNGo || {},
-    on = Boolean(tng.enabled && tng.merchantName),
+    name = String(tng.merchantName || "").trim(),
+    on = Boolean(tng.enabled && name),
     phone = businessInfo(config).phone,
     qr =
       on &&
@@ -545,8 +551,8 @@ function payInfo(config) {
     note: ready
       ? ""
       : "Touch ’n Go eWallet payment is being set up. Please prepare your order request first; the final amount and payment details must be confirmed before paying.",
-    recipient: ready ? "Payment recipient: " + tng.merchantName : "",
-    qrAlt: "DuitNow payment QR" + (ready ? " for " + tng.merchantName : ""),
+    recipient: ready ? "Payment recipient: " + name : "",
+    qrAlt: "DuitNow payment QR" + (ready ? " for " + name : ""),
     qr,
     link,
   };
@@ -582,7 +588,7 @@ function contactDetails(info) {
   return `<p id="policy-contact">${ways.length ? "Message us on " + ways.join(" or ") + "." : "Message us on WhatsApp using the button at the bottom of any page."}</p>${info.address ? `<p id="policy-address">Address: ${esc(info.address)}</p>` : ""}${info.name ? `<p class="fine" id="policy-business">${operatorLine(info)}.</p>` : ""}`;
 }
 function footer() {
-  return `<footer class="site-footer"><div class="footer-top"><div>${brand()}<p class="footer-mood">A small pause.<br>A cup that feels like you.</p></div><nav class="footer-links" aria-label="Footer navigation">${signatureMenu("Signature Blend", true)}${navItems.map(([url, label]) => `<a href="${url}">${label}</a>`).join("")}</nav></div><div class="footer-legal"><p class="footer-business" id="business-details">${footerBusiness(pageBusiness)}</p><nav class="footer-policies" aria-label="Shop policies"><a href="policies.html#delivery">Delivery</a><a href="policies.html#returns">Returns</a><a href="policies.html#terms">Terms</a><a href="policies.html#privacy">Privacy</a><span id="social-links">${socialLinks(pageConfig)}</span></nav></div><div class="footer-bottom"><span>Thoughtfully blended. Personally yours.</span><span>© 2026 Teasire · Malaysia</span></div></footer><aside aria-label="Shortcuts">${bagLink(true)}<button class="whatsapp-float" id="whatsapp-toggle" aria-label="WhatsApp enquiries" aria-expanded="false" aria-controls="whatsapp-panel"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15.1 15.1 0 0 0 2.9 23.5L.8 31.2l7.9-2.1A15.1 15.1 0 1 0 16 .8Zm0 27.6a12.4 12.4 0 0 1-6.3-1.7l-.5-.3-4.7 1.2 1.3-4.6-.3-.5a12.5 12.5 0 1 1 10.5 5.9Zm6.9-9.3c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.8-1.1-1-1.8-2.2-2-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.2-.4.4-.6.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.8-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.2.8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 2.2-.9 2.5-1.8.3-.9.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg><span>WhatsApp</span></button></aside><section class="whatsapp-panel glass hidden" id="whatsapp-panel" aria-labelledby="whatsapp-title"><button class="plain whatsapp-close" id="whatsapp-close" aria-label="Close WhatsApp enquiries">✕</button><h3 id="whatsapp-title" aria-level="2">Let’s talk tea.</h3><p id="whatsapp-message">${pagePay.chatLine}</p><a id="whatsapp-link" class="button full${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.chatLink)}" data-phone="${pagePay.phone}"` : ""} target="_blank" rel="noopener noreferrer">Open WhatsApp ↗</a><a class="link" href="checkout.html">Prepare an order request ↗</a></section><div class="toast" id="toast" role="status"></div>`;
+  return `<footer class="site-footer"${pageConfig ? " data-business" : ""}><div class="footer-top"><div>${brand()}<p class="footer-mood">A small pause.<br>A cup that feels like you.</p></div><nav class="footer-links" aria-label="Footer navigation">${signatureMenu("Signature Blend", true)}${navItems.map(([url, label]) => `<a href="${url}">${label}</a>`).join("")}</nav></div><div class="footer-legal"><p class="footer-business" id="business-details">${footerBusiness(pageBusiness)}</p><nav class="footer-policies" aria-label="Shop policies"><a href="policies.html#delivery">Delivery</a><a href="policies.html#returns">Returns</a><a href="policies.html#terms">Terms</a><a href="policies.html#privacy">Privacy</a><span id="social-links">${socialLinks(pageConfig)}</span></nav></div><div class="footer-bottom"><span>Thoughtfully blended. Personally yours.</span><span>© 2026 Teasire · Malaysia</span></div></footer><aside aria-label="Shortcuts">${bagLink(true)}<button class="whatsapp-float" id="whatsapp-toggle" aria-label="WhatsApp enquiries" aria-expanded="false" aria-controls="whatsapp-panel"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15.1 15.1 0 0 0 2.9 23.5L.8 31.2l7.9-2.1A15.1 15.1 0 1 0 16 .8Zm0 27.6a12.4 12.4 0 0 1-6.3-1.7l-.5-.3-4.7 1.2 1.3-4.6-.3-.5a12.5 12.5 0 1 1 10.5 5.9Zm6.9-9.3c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.8-1.1-1-1.8-2.2-2-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.2-.4.4-.6.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.8-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.2.8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 2.2-.9 2.5-1.8.3-.9.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg><span>WhatsApp</span></button></aside><section class="whatsapp-panel glass hidden" id="whatsapp-panel" aria-labelledby="whatsapp-title"><button class="plain whatsapp-close" id="whatsapp-close" aria-label="Close WhatsApp enquiries">✕</button><h3 id="whatsapp-title" aria-level="2">Let’s talk tea.</h3><p id="whatsapp-message">${pagePay.chatLine}</p><a id="whatsapp-link" class="button full${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.chatLink)}" data-phone="${pagePay.phone}"` : ""} target="_blank" rel="noopener noreferrer">Open WhatsApp ↗</a><a class="link" href="checkout.html">Prepare an order request ↗</a></section><div class="toast" id="toast" role="status"></div>`;
 }
 // A tea's card. On a series page the cards come straight after the page's
 // title, so there their names count as second-level headings (`level`), and
@@ -2099,7 +2105,7 @@ function updatePayNote() {
       rm(total) +
       " online now, or follow the steps below to order on WhatsApp and pay by DuitNow QR."
     : !businessPhone && !qrReady
-      ? "Our WhatsApp and payment details couldn’t be loaded just now. Please reload this page to try again."
+      ? "Our WhatsApp and payment details aren’t available just now. Please try again later."
       : "";
 }
 // The link in the last pay step opens WhatsApp with a line about the receipt,
@@ -2405,11 +2411,11 @@ function renderSavedBlends() {
   );
 }
 
-// Put what payInfo() worked out on the page, then note it for the order steps.
-// The saved page already shows it; this brings it up to date with the fetched
-// file, and fills in a copy of a page saved before it was written in.
+// Put what payInfo() worked out on a page written without these details (an
+// older copy still in a browser, or a page this script drew), then note it for
+// the order steps. Such a page starts with none of them, so this only ever
+// shows them.
 function showPay(pay) {
-  const focused = document.activeElement;
   $("#whatsapp-message").textContent = pay.chatLine;
   showLink($("#whatsapp-link"), pay.chatLink);
   $("#whatsapp-link").dataset.phone = pay.phone;
@@ -2425,13 +2431,6 @@ function showPay(pay) {
     showLink($("#tng-open"), pay.link);
     $("#tng-ready").classList.toggle("hidden", !pay.ready);
   }
-  // A link that had focus and has just been hidden hands it on: to its card's
-  // heading on the bag page, or to the WhatsApp panel's close button.
-  if (focused?.matches("a") && !focused.getClientRects().length)
-    (
-      focused.closest("details")?.querySelector("summary") ||
-      focused.closest("#whatsapp-panel")?.querySelector("#whatsapp-close")
-    )?.focus();
   notePay();
 }
 // A link shows only while it has somewhere to lead.
@@ -2441,11 +2440,8 @@ function showLink(link, href) {
   link.classList.toggle("hidden", !href);
 }
 // The order steps go by what the page shows: the WhatsApp number its panel
-// links to and, on the bag page, whether the DuitNow QR is there. Noted from
-// the saved page at once, so an order prepared before the file below arrives,
-// or when it can't be fetched, still matches what the page shows.
+// links to and, on the bag page, whether the DuitNow QR is there.
 function notePay() {
-  const wasReady = qrReady;
   businessPhone = $("#whatsapp-link").dataset.phone || "";
   qrReady = Boolean(
     $("#tng-ready") && !$("#tng-ready").classList.contains("hidden"),
@@ -2454,21 +2450,24 @@ function notePay() {
   updateOrderWhatsApp();
   updatePaidWhatsApp();
   updateReceipt();
-  // An order prepared before the QR came or went is prepared again, so its
-  // message says how it will be paid.
-  if (whatsappOrder && qrReady !== wasReady) $("#prepare").click();
 }
 notePay();
-fetch("config/business.json")
-  .then((r) => {
-    if (!r.ok) throw new Error("Config unavailable");
-    return r.json();
-  })
-  .then((config) => {
-    renderBusinessDetails(config);
-    showPay(payInfo(config));
-  })
-  .catch(() => {});
+// A page written by scripts/prepare-site.mjs (its footer is marked
+// data-business) already shows what config/business.json says, from the first
+// moment, and is trusted as it is: a copy of the file that a browser still
+// holds from before a change can't undo it. Only a page written without these
+// details fetches the file and fills them in.
+if (!$(".site-footer")?.hasAttribute("data-business"))
+  fetch("config/business.json")
+    .then((r) => {
+      if (!r.ok) throw new Error("Config unavailable");
+      return r.json();
+    })
+    .then((config) => {
+      renderBusinessDetails(config);
+      showPay(payInfo(config));
+    })
+    .catch(() => {});
 
 // Keep an open tab from replacing newer selections made in another tab.
 function refreshBag() {
