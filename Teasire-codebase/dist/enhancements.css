@@ -2607,8 +2607,8 @@ b {
 #social-links:empty {
   display: none;
 }
-/* Upright tablets: the menu goes under the logo on one line, instead of
-   "Subscription" wrapping alone and the logo's lines breaking after "like". */
+/* Upright tablets: the menu goes under the logo on one line, instead of its
+   last link wrapping alone and the logo's lines breaking after "like". */
 @media (min-width: 751px) and (max-width: 900px) {
   .footer-top {
     flex-direction: column;
@@ -2618,8 +2618,9 @@ b {
     padding-top: 0;
   }
 }
-/* Phones: the five links fill the rows in order, so Signature Blend no longer
-   holds an empty space open under it; tapped, its two series open below it. */
+/* Phones: the links fill the rows in order, two to a row, so Signature Blend
+   no longer holds an empty space open under it; tapped, its two series open
+   below it. */
 @media (max-width: 750px) {
   .footer-signature {
     grid-row: auto;

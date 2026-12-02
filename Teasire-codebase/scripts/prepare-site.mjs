@@ -146,11 +146,16 @@ const makeContext = (page, file, product) =>
     localStorage: { getItem: () => null },
     matchMedia: () => ({ matches: true }),
     URLSearchParams,
+    // Checks the Touch ’n Go payment link the same way the browser does.
+    URL,
     siteConfig,
   });
 const inventory = makeContext("home", "index.html");
 vm.runInContext(renderSource, inventory);
 const teas = vm.runInContext("teas", inventory);
+// The shop's WhatsApp number from config/business.json, checked as site.js
+// checks it; empty when there is none.
+const shopPhone = vm.runInContext("pagePay.phone", inventory);
 // Phones are served smaller copies of each photo, and a shared link shows a
 // wide picture of the tea (or of three teas, for the other pages); stop before
 // publishing broken images.
@@ -252,14 +257,16 @@ for (const file of fs
     ? tea.name + " (" + tea.blend.replaceAll(" · ", ", ") + ")"
     : "Three Teasire teas in glassware, with their flowers, fruit and tea leaves";
   // Left out of search results and the sitemap: the bag, the template for each
-  // tea's page, the page for a missing address, and pages hidden for now
-  // (Aroma Bags, until the collection is confirmed; it is also left out of the
-  // menus in site.js).
+  // tea's page, the page for a missing address, and pages hidden until they
+  // are ready (Aroma Bags, Subscriptions and Gifts; the first two are also
+  // left out of the menus in site.js). See "Hidden pages" in the README.
   const noindex = [
     "checkout.html",
     "product.html",
-    "aroma.html",
     "404.html",
+    "aroma.html",
+    "subscriptions.html",
+    "gifts.html",
   ].includes(file);
   // GitHub Pages shows 404.html for any missing address, however deep, so its
   // links, files and pictures are all read from the site's own folder.
@@ -269,7 +276,7 @@ for (const file of fs
       : "";
   let body = markup.replace(
     '<main id="main-content" tabindex="-1">',
-    '<noscript><div class="no-script">Explore our <a href="flower-tea.html">flower teas</a> and <a href="fruit-tea.html">fruit teas</a>. Enable JavaScript for blending and your bag, or <a href="https://wa.me/60126769675">contact Teasire on WhatsApp</a>.</div></noscript><main id="main-content" tabindex="-1">',
+    `<noscript><div class="no-script">Explore our <a href="flower-tea.html">flower teas</a> and <a href="fruit-tea.html">fruit teas</a>. Enable JavaScript for blending and your bag${shopPhone ? `, or <a href="https://wa.me/${shopPhone}">contact Teasire on WhatsApp</a>` : ""}.</div></noscript><main id="main-content" tabindex="-1">`,
   );
   const images = [...body.matchAll(/<img[^>]*src="([^"]+)"[^>]*>/g)];
   for (const [tag, src] of images) {

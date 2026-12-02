@@ -62,7 +62,7 @@ The payments worker charges from `config/prices.json`, which the preparation scr
 
 ### Business details and shop policies
 
-- Business details live in `dist/config/business.json` under `business`: `registeredName`, `registrationNumber` (SSM), `email`, `address`, and full `https://` links for `instagram`, `facebook` and `tiktok`. Empty values are hidden. The footer of every page shows "Teasire is operated by" the registered name with its SSM number, then the WhatsApp number (`whatsappNumber`); the Contact section of the Policies page shows the WhatsApp number, email and address. The preparation script writes these into each page's HTML, so run it after changing the file.
+- Business details live in `dist/config/business.json` under `business`: `registeredName`, `registrationNumber` (SSM), `email`, `address`, and full `https://` links for `instagram`, `facebook` and `tiktok`. Empty values are hidden. The footer of every page shows "Teasire is operated by" the registered name with its SSM number, then the WhatsApp number (`whatsappNumber`); the Contact section of the Policies page shows the WhatsApp number, email and address. The WhatsApp button's panel on every page and the bag page's Touch ’n Go / DuitNow QR card (from `touchNGo`: `enabled`, `merchantName`, `qrImage` and `paymentLink`) are also set from this file. The preparation script writes all of these into each page's HTML, so visitors see them from the first moment: run it after changing the file (the deploy runs it too).
 - The privacy text describes what the site really does, so change the two together: parts marked `online-only` show only while online payment is on (or in test mode), and `email-only` only while order emails are on. If you add a service that receives customers' details (analytics, another payment or email provider), add it to the privacy text in the same change.
 - Search engines get each tea's name, photo, price and availability, and the shop's details on the home page, from hidden notes the preparation script writes into the pages (`teaData` and `shopData` in `scripts/prepare-site.mjs`). They follow `site.js` and `business.json` automatically. Every tea is listed as in stock.
 - The delivery, returns, cancellation, terms and privacy text is in the `policies()` function in `dist/site.js`, with delivery fees in `deliveryFees` near the prices. The current text is a draft written as a placeholder: check every point matches how the shop runs. The packing and courier times are worded once, in `packingText` and `courierText` near the prices: the Policies page and the bag page's "What happens next" line both use them. The links at the top of the Policies page are written out in `policies()`: when you add a section, add its link there too (pointing at the section's `id`).
@@ -99,7 +99,7 @@ To see recent orders with names, addresses and payment status:
 curl -H "Authorization: Bearer YOUR_ADMIN_TOKEN" https://YOUR-WORKER.workers.dev/orders
 ```
 
-Paid bills also appear in the Billplz dashboard, with the order reference and delivery address on each one. If you move the site to another domain, update `SITE_URL` in `wrangler.toml` too. Once online payment is on, also update the two "Card checkout is not active yet" lines in `site.js` (the product page's "Delivery & payment" and the FAQ).
+Paid bills also appear in the Billplz dashboard, with the order reference and delivery address on each one. If you move the site to another domain, update `SITE_URL` in `wrangler.toml` too. Once online payment is on, also update the FAQ's "Card checkout is not active yet" in `site.js` ("Can I pay by card?" in `about()`), and if you like, the tea pages' "Order on WhatsApp and pay by DuitNow QR." under "Delivery & payment" in `product()`.
 
 #### Order emails
 
@@ -126,6 +126,8 @@ Testing tips: test payments only work from the published site (`https://leean-de
 
 3. Add the tea to the `teas` list in `dist/site.js`, and its `id` to any `moods` it suits (see "The tea wheel" below). Then run `node scripts/prepare-site.mjs` to create its page.
 
+Each tea page says how to brew the tea and whether it has caffeine, worked out from the tea leaf in its `ingredients` ("Green tea", "Oolong tea" or "Black tea") with the figures in `brewGuides` in `dist/site.js`. A blend of flowers or fruit with no tea leaves needs `caffeine: false` in its entry: it is then called naturally caffeine-free and brewed hotter and longer. A new kind of tea leaf (white tea, say) needs its own row in `brewGuides` first; until then its page leaves out the brewing guide and says nothing about caffeine. A single tea can differ from its row with its own `brew`, for example `brew: { temp: 85, time: "2" }`. The figures are the usual ones for each kind of tea: check them against how you brew.
+
 The preparation script stops with an error if a photo's copies are missing, so a deploy never publishes broken images.
 
 The picture for sharing is a wide band cut from the photo, around the cup. If it cuts a new photo badly, set where its middle should sit in `SHARE_MIDDLE` in `scripts/make-photo-sizes.py`, delete the picture from `dist/assets/share/` and run the script again.
@@ -138,7 +140,9 @@ The moods are the `moods` list in `dist/site.js`: each has a `chip` (its button)
 
 ### Hidden pages
 
-The Aroma Bags page (`aroma.html`) is hidden until the collection is confirmed. It is left out of the menus, the sitemap and search results, but its address still opens it, for previewing. To bring it back, add `["aroma.html", "Aroma Bags"]` to `navItems` in `dist/site.js`, take `aroma.html` off the `noindex` list in `scripts/prepare-site.mjs`, and run the script.
+Three pages are hidden until they are ready: Aroma Bags (`aroma.html`), Subscriptions (`subscriptions.html`) and Gifts (`gifts.html`). They are left out of the menus, the sitemap and search results, but their addresses still open them, for previewing.
+
+To bring one back, take its file off the `noindex` list in `scripts/prepare-site.mjs` and run the script. For Aroma Bags or Subscriptions, also add it to `navItems` in `dist/site.js` (`["aroma.html", "Aroma Bags"]` or `["subscriptions.html", "Subscription"]`, in the place it should take in the menu), and its key (`"aroma"` or `"subscriptions"`) to `ORDER` in `dist/transitions.js` at the same place, so changing page sweeps the right way. Gifts had no place in the menu: link to it from wherever it should be found.
 
 ### The pouring film
 
@@ -157,8 +161,6 @@ python -c "from PIL import Image; Image.open('dist/assets/teasire-pouring-poster
 ```
 
 Then delete `first.png`. For a new poster, save a frame from the middle of the film as `teasire-pouring-poster.jpg` (720 × 1280) before the last command.
-
-`teasire-pouring-first.jpg` is the earlier copy of the first frame. No page uses it now; it is kept so that a page a browser saved before the change still finds it, and can be deleted once this version has been live for a day.
 
 ### The osmanthus film
 

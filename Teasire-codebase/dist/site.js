@@ -16,6 +16,8 @@ const esc = (s) =>
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 // `name` is the tea's own name and `blend` what's in it, shown under the name.
 // `price` is in RM for a pack of 10 individually packed teabags.
+// `ingredients` also decide the tea page's brewing guide and caffeine line
+// (brewGuides, below). A blend with no tea leaves says so with caffeine: false.
 const teas = [
   {
     id: "green-tea-jasmine",
@@ -79,6 +81,7 @@ const teas = [
     image: "09_Osmanthus_Rose",
     notes: "Rosy · Honeyed · Soft",
     ingredients: ["Osmanthus", "Rose"],
+    caffeine: false,
     description:
       "Gentle rose with a touch of golden osmanthus. A softly sweet floral cup for letting your thoughts wander.",
   },
@@ -92,6 +95,7 @@ const teas = [
     image: "10_Rose_Pandan",
     notes: "Rosy · Sweet · Fragrant",
     ingredients: ["Rose", "Pandan"],
+    caffeine: false,
     description:
       "Rose meets the warm, sweet fragrance of pandan. A gentle floral cup with a familiar Malaysian twist.",
   },
@@ -105,6 +109,7 @@ const teas = [
     image: "05_Chrysanthemum_Orange",
     notes: "Bright · Floral · Citrusy",
     ingredients: ["Chrysanthemum", "Orange"],
+    caffeine: false,
     description:
       "Soft chrysanthemum and bright orange make a sunny, fragrant pairing.",
   },
@@ -148,6 +153,41 @@ const teas = [
       "Black tea, golden osmanthus and red dates create a warm, fragrant blend with a richer character.",
   },
 ];
+// How to brew a tea, by the tea leaf among its ingredients: `temp` is the water
+// in °C and `time` the minutes to steep. These are the usual figures for each
+// kind of tea. A blend of flowers and fruit (caffeine: false in the list above)
+// follows "no tea leaves". A tea can carry its own, in full or in part, as in
+// brew: { temp: 85 }.
+const brewGuides = {
+  "green tea": { temp: 80, time: "2–3" },
+  "oolong tea": { temp: 90, time: "3" },
+  "black tea": { temp: 95, time: "3–4" },
+  "no tea leaves": { temp: 95, time: "4–5" },
+};
+// The tea leaf in a blend ("green tea"), if it is one of those above.
+const teaLeaf = (t) =>
+  t.ingredients
+    .map((name) => name.toLowerCase())
+    .find((name) => Object.keys(brewGuides).includes(name));
+// "Use one teabag per cup (about 200 ml). Steep in 80°C water for 2–3
+// minutes." Empty for a tea whose leaf has no guide above, so a new kind of
+// tea never gets the wrong one.
+const brewText = (t) => {
+  const leaf = teaLeaf(t) || (t.caffeine === false ? "no tea leaves" : "");
+  const { temp, time } = { ...brewGuides[leaf], ...t.brew };
+  return temp && time
+    ? `Use one teabag per cup (about 200\u00a0ml). Steep in ${temp}°C water for ${time} minutes.`
+    : "";
+};
+// Tea leaves have caffeine; flowers and fruit alone have none. Only a tea
+// marked caffeine: false is called caffeine-free, and a tea with neither a
+// known leaf nor that mark says nothing about caffeine rather than guess.
+const caffeineText = (t) =>
+  t.caffeine === false
+    ? "Naturally caffeine-free."
+    : t.caffeine || teaLeaf(t)
+      ? "Contains caffeine."
+      : "";
 const productUrl = (id) => "tea-" + id + ".html";
 // Price in RM for 10 teabags of a blend made in the Blend Studio.
 const customBlendPrice = 20;
@@ -373,15 +413,15 @@ function takeOut(name, qty = 10) {
   if (item.qty < 10) bag.splice(bag.indexOf(item), 1);
   saveBag();
 }
-// The Aroma Bags page (aroma.html) is left out of the menus, the sitemap and
-// search results until the collection is confirmed. To bring it back, add
-// ["aroma.html", "Aroma Bags"] here and take it off the list in
-// scripts/prepare-site.mjs.
+// Aroma Bags (aroma.html) and Subscriptions (subscriptions.html) are left out
+// of the menus, the sitemap and search results until they are ready; Gifts
+// (gifts.html) is too, and was never in the menu. To bring one back, add it
+// here, e.g. ["subscriptions.html", "Subscription"] after Discovery, and see
+// "Hidden pages" in the README.
 const navItems = [
   ["blend-studio.html", "Blend Studio"],
   ["about.html", "Our Story"],
   ["discover.html", "Discovery"],
-  ["subscriptions.html", "Subscription"],
 ];
 function brand() {
   return `<a class="logo" href="index.html" aria-label="Teasire home"><img src="assets/teasire-magpie-264.png" alt="" width="103" height="63"><span>Teasire</span></a>`;
@@ -429,6 +469,67 @@ function businessInfo(config) {
 const pageBusiness = businessInfo(
   typeof siteConfig === "object" ? siteConfig : null,
 );
+// A link that opens WhatsApp to the shop with a message ready to send.
+const waLink = (phone, text) =>
+  "https://wa.me/" + phone + "?text=" + encodeURIComponent(text);
+// The message for the last pay step, naming the order once one is prepared.
+const receiptText = (order) =>
+  "Hello Teasire! Here is my payment receipt for " +
+  (order ? "order " + order : "my order") +
+  ".";
+// What the WhatsApp panel and the bag page's Touch ’n Go card show, worked out
+// from config/business.json: the shop's WhatsApp number, and the DuitNow QR
+// and payment link once Touch ’n Go is switched on there with a recipient's
+// name. The saved pages are written from this, so they show it from the first
+// moment, and the browser refreshes them with it (showPay, further down): the
+// checks are made in one place.
+function payInfo(config) {
+  const tng = config?.touchNGo || {},
+    on = Boolean(tng.enabled && tng.merchantName),
+    phone = businessInfo(config).phone,
+    qr =
+      on &&
+      typeof tng.qrImage === "string" &&
+      /^assets\/[a-zA-Z0-9_./-]+$/.test(tng.qrImage) &&
+      !tng.qrImage.includes("..")
+        ? tng.qrImage
+        : "";
+  let link = "";
+  if (on && typeof tng.paymentLink === "string")
+    try {
+      const url = new URL(tng.paymentLink);
+      if (
+        url.protocol === "https:" &&
+        ["payment.tngdigital.com.my", "pay.tngdigital.com.my"].includes(
+          url.hostname,
+        )
+      )
+        link = url.href;
+    } catch {}
+  const ready = Boolean(qr || link);
+  return {
+    phone,
+    chatLine: phone
+      ? "Ask us about your tea blend, gifting ideas or order."
+      : "WhatsApp enquiries are coming soon. Our contact details are being updated.",
+    chatLink: phone
+      ? waLink(phone, "Hello Teasire! I would like to ask about your teas.")
+      : "",
+    receiptLink: phone ? waLink(phone, receiptText("")) : "",
+    ready,
+    status: ready ? "PAY WHEN YOU ORDER" : "NOT ACTIVE YET",
+    // The steps around the QR say what to do, so the "being set up" note shows
+    // only until the QR is ready.
+    note: ready
+      ? ""
+      : "Touch ’n Go eWallet payment is being set up. Please prepare your order request first; the final amount and payment details must be confirmed before paying.",
+    recipient: ready ? "Payment recipient: " + tng.merchantName : "",
+    qrAlt: "DuitNow payment QR" + (ready ? " for " + tng.merchantName : ""),
+    qr,
+    link,
+  };
+}
+const pagePay = payInfo(typeof siteConfig === "object" ? siteConfig : null);
 const phoneText = (phone) =>
   phone
     .replace(/^60(1\d)(\d{3,4})(\d{4})$/, "+60 $1-$2 $3")
@@ -459,7 +560,7 @@ function contactDetails(info) {
   return `<p id="policy-contact">${ways.length ? "Message us on " + ways.join(" or ") + "." : "Message us on WhatsApp using the button at the bottom of any page."}</p>${info.address ? `<p id="policy-address">Address: ${esc(info.address)}</p>` : ""}${info.name ? `<p class="fine" id="policy-business">${operatorLine(info)}.</p>` : ""}`;
 }
 function footer() {
-  return `<footer class="site-footer"><div class="footer-top"><div>${brand()}<p class="footer-mood">A small pause.<br>A cup that feels like you.</p></div><nav class="footer-links" aria-label="Footer navigation">${signatureMenu("Signature Blend", true)}${navItems.map(([url, label]) => `<a href="${url}">${label}</a>`).join("")}</nav></div><div class="footer-legal"><p class="footer-business" id="business-details">${footerBusiness(pageBusiness)}</p><nav class="footer-policies" aria-label="Shop policies"><a href="policies.html#delivery">Delivery</a><a href="policies.html#returns">Returns</a><a href="policies.html#terms">Terms</a><a href="policies.html#privacy">Privacy</a><span id="social-links"></span></nav></div><div class="footer-bottom"><span>Thoughtfully blended. Personally yours.</span><span>© 2026 Teasire · Malaysia</span></div></footer><aside aria-label="Shortcuts">${bagLink(true)}<button class="whatsapp-float" id="whatsapp-toggle" aria-label="WhatsApp enquiries" aria-expanded="false" aria-controls="whatsapp-panel"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15.1 15.1 0 0 0 2.9 23.5L.8 31.2l7.9-2.1A15.1 15.1 0 1 0 16 .8Zm0 27.6a12.4 12.4 0 0 1-6.3-1.7l-.5-.3-4.7 1.2 1.3-4.6-.3-.5a12.5 12.5 0 1 1 10.5 5.9Zm6.9-9.3c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.8-1.1-1-1.8-2.2-2-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.2-.4.4-.6.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.8-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.2.8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 2.2-.9 2.5-1.8.3-.9.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg><span>WhatsApp</span></button></aside><section class="whatsapp-panel glass hidden" id="whatsapp-panel" aria-labelledby="whatsapp-title"><button class="plain whatsapp-close" id="whatsapp-close" aria-label="Close WhatsApp enquiries">✕</button><h3 id="whatsapp-title" aria-level="2">Let’s talk tea.</h3><p id="whatsapp-message">WhatsApp enquiries are coming soon. Our contact details are being updated.</p><a id="whatsapp-link" class="button full hidden" target="_blank" rel="noopener noreferrer">Open WhatsApp ↗</a><a class="link" href="checkout.html">Prepare an order request ↗</a></section><div class="toast" id="toast" role="status"></div>`;
+  return `<footer class="site-footer"><div class="footer-top"><div>${brand()}<p class="footer-mood">A small pause.<br>A cup that feels like you.</p></div><nav class="footer-links" aria-label="Footer navigation">${signatureMenu("Signature Blend", true)}${navItems.map(([url, label]) => `<a href="${url}">${label}</a>`).join("")}</nav></div><div class="footer-legal"><p class="footer-business" id="business-details">${footerBusiness(pageBusiness)}</p><nav class="footer-policies" aria-label="Shop policies"><a href="policies.html#delivery">Delivery</a><a href="policies.html#returns">Returns</a><a href="policies.html#terms">Terms</a><a href="policies.html#privacy">Privacy</a><span id="social-links"></span></nav></div><div class="footer-bottom"><span>Thoughtfully blended. Personally yours.</span><span>© 2026 Teasire · Malaysia</span></div></footer><aside aria-label="Shortcuts">${bagLink(true)}<button class="whatsapp-float" id="whatsapp-toggle" aria-label="WhatsApp enquiries" aria-expanded="false" aria-controls="whatsapp-panel"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15.1 15.1 0 0 0 2.9 23.5L.8 31.2l7.9-2.1A15.1 15.1 0 1 0 16 .8Zm0 27.6a12.4 12.4 0 0 1-6.3-1.7l-.5-.3-4.7 1.2 1.3-4.6-.3-.5a12.5 12.5 0 1 1 10.5 5.9Zm6.9-9.3c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.8-1.1-1-1.8-2.2-2-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.2-.4.4-.6.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.8-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.2.8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 2.2-.9 2.5-1.8.3-.9.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg><span>WhatsApp</span></button></aside><section class="whatsapp-panel glass hidden" id="whatsapp-panel" aria-labelledby="whatsapp-title"><button class="plain whatsapp-close" id="whatsapp-close" aria-label="Close WhatsApp enquiries">✕</button><h3 id="whatsapp-title" aria-level="2">Let’s talk tea.</h3><p id="whatsapp-message">${pagePay.chatLine}</p><a id="whatsapp-link" class="button full${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.chatLink)}" data-phone="${pagePay.phone}"` : ""} target="_blank" rel="noopener noreferrer">Open WhatsApp ↗</a><a class="link" href="checkout.html">Prepare an order request ↗</a></section><div class="toast" id="toast" role="status"></div>`;
 }
 // A tea's card. On a series page the cards come straight after the page's
 // title, so there their names count as second-level headings (`level`), and
@@ -521,7 +622,13 @@ function product() {
   if (!t)
     return `<div class="page">${intro("THE TEASIRE COLLECTION", "Find your cup.", "This blend could not be found. Explore our tea collections to find your next little ritual.")}<a class="button" href="flower-tea.html">Explore Flower Tea ↗</a></div>`;
   document.title = t.name + " (" + t.blend + ") — Teasire";
-  return `<div class="page"><a class="link" href="${t.series}-tea.html">← ${t.series === "flower" ? "Flower Tea" : "Fruit Tea"}</a><div class="product-layout"><div class="detail-image"><img ${photoAttrs(t, "large")} alt="${teaAlt(t)}" fetchpriority="high"></div><div class="product-details"><span class="eyebrow">${t.series.toUpperCase()} TEA SERIES · ${t.zh}</span><h1>${t.name}</h1><p class="tea-blend">${t.blend}</p><p class="tea-notes">${t.notes}</p><p class="price-tag">${rm(t.price)} <span>per 10 teabags</span></p><p>${t.description}</p><div class="facts"><div>THE INGREDIENTS<br><br><strong>${t.ingredients.join(" + ")}</strong></div><div>YOUR DAILY RITUAL<br><br><strong>Individually packed teabags</strong></div></div><label class="field">Choose your quantity<select id="product-qty">${[10, 20, 30, 50, 100].map((n) => `<option value="${n}">${n} teabags · ${rm((t.price * n) / 10)}</option>`).join("")}</select></label><button class="button full" id="product-add" data-id="${t.id}">Add to your bag ↗</button><p class="fine" style="margin-top:18px">Delivery per order: ${deliveryFeesText}. ${sentence(freeDeliveryText)}.</p><details open><summary>What’s in the blend?</summary><p>${t.ingredients.join(", ")}. Final ingredient details and balance will be confirmed before packing.</p></details><details><summary>Make it your own</summary><p>Prefer a different floral note? Explore the Blend Studio and create a personalised tea.</p><a class="link" href="blend-studio.html">Go to the Blend Studio ↗</a></details><details><summary>Delivery & payment</summary><p>Malaysia is our launch market. ${sentence(freeDeliveryText)}; otherwise delivery is ${deliveryFeesText}. Card checkout is not active yet.</p><a class="link" href="policies.html#delivery">Delivery & returns ↗</a></details></div></div></div><section class="section"><div class="page-top"><h2>A different note?</h2><a class="link" href="${t.series}-tea.html">Explore the collection ↗</a></div><div class="grid">${teas
+  // "Green tea and jasmine": what's in the tea, as the start of a sentence.
+  const blendWords = listed(
+    t.ingredients.map((name, i) => (i ? name.toLowerCase() : name)),
+  );
+  const brew = brewText(t),
+    caffeine = caffeineText(t);
+  return `<div class="page"><a class="link" href="${t.series}-tea.html">← ${t.series === "flower" ? "Flower Tea" : "Fruit Tea"}</a><div class="product-layout"><div class="detail-image"><img ${photoAttrs(t, "large")} alt="${teaAlt(t)}" fetchpriority="high"></div><div class="product-details"><span class="eyebrow">${t.series.toUpperCase()} TEA SERIES · ${t.zh}</span><h1>${t.name}</h1><p class="tea-blend">${t.blend}</p><p class="tea-notes">${t.notes}</p><p class="price-tag">${rm(t.price)} <span>per 10 teabags</span></p><p>${t.description}</p><div class="facts"><div>THE INGREDIENTS<br><br><strong>${t.ingredients.join(" + ")}</strong></div><div>YOUR DAILY RITUAL<br><br><strong>Individually packed teabags</strong></div></div><label class="field">Choose your quantity<select id="product-qty">${[10, 20, 30, 50, 100].map((n) => `<option value="${n}">${n} teabags · ${rm((t.price * n) / 10)}</option>`).join("")}</select></label><button class="button full" id="product-add" data-id="${t.id}">Add to your bag ↗</button><p class="fine" style="margin-top:18px">Delivery per order: ${deliveryFeesText}. ${sentence(freeDeliveryText)}.</p><details open><summary>What’s in the blend?</summary><p>${blendWords}, blended and hand packed in small batches.${caffeine ? " " + caffeine : ""}</p></details>${brew ? `<details><summary>How to brew</summary><p>${wholeRanges(brew)}</p></details>` : ""}<details><summary>Make it your own</summary><p>Prefer a different floral note? Explore the Blend Studio and create a personalised tea.</p><a class="link" href="blend-studio.html">Go to the Blend Studio ↗</a></details><details><summary>Delivery & payment</summary><p>We deliver anywhere in Malaysia. ${sentence(freeDeliveryText)}; otherwise delivery is ${deliveryFeesText}. Order on WhatsApp and pay by DuitNow QR.</p><a class="link" href="policies.html#delivery">Delivery & returns ↗</a></details></div></div></div><section class="section"><div class="page-top"><h2>A different note?</h2><a class="link" href="${t.series}-tea.html">Explore the collection ↗</a></div><div class="grid">${teas
     .filter((x) => x.series === t.series && x.id !== t.id)
     .map((x) => card(x))
     .join("")}</div></section>`;
@@ -1080,7 +1187,7 @@ function checkout() {
     .map((zone) => `<option>${zone}</option>`)
     .join(
       "",
-    )}</select></label></div><label class="field">Delivery address *<textarea id="customer-address" autocomplete="street-address" maxlength="300" rows="3" required></textarea></label><label class="field">Anything you’d like us to know?<textarea id="customer-notes" maxlength="1000" rows="3" placeholder="Taste preferences or gifting requests…"></textarea></label><p class="fine">Your details stay on this page until you choose to pay online, open WhatsApp or copy your request.</p><p class="order-total" id="order-total"></p><button class="button" id="prepare" type="submit">Prepare order request ↗</button></form><section class="pay-card" id="pay-card" aria-labelledby="pay-title"><h3 id="pay-title" aria-level="2">How to pay</h3><p class="fine online-only hidden">Pay online by FPX online banking, card or eWallet in one step. Or pay by DuitNow QR:</p><div id="order-review" class="pay-summary hidden" tabindex="-1"><p class="pay-ref"><span class="eyebrow">YOUR ORDER</span><strong id="order-ref"></strong></p><div class="pay-amount"><span class="eyebrow">AMOUNT TO PAY</span><strong id="pay-amount"></strong><button class="button secondary" id="copy-amount" type="button" aria-label="Copy amount">Copy<span> amount</span></button></div><p class="fine">This is a draft. No order has been sent and no payment has been taken.</p><p class="fine" id="next-step"></p><button class="button full hidden" id="pay-online" type="button">Pay online ↗</button><p id="pay-status" role="status" class="fine"></p></div><ol class="order-steps"><li><p>Send your order on WhatsApp. Your total already includes delivery.</p><div class="step-tools"><div class="request-actions"><a id="send-request" class="button hidden" target="_blank" rel="noopener noreferrer">Send my order on WhatsApp ↗</a><button class="button secondary" id="copy-request" type="button">Copy order</button></div><p id="copy-status" role="status" class="fine"></p><details class="order-message"><summary>See the message</summary><label class="field">Your order, as it will be sent<textarea id="request-text" readonly rows="10"></textarea></label></details></div></li><li><p>Pay <span id="step-amount">the total</span> with the DuitNow QR below, using Touch ’n Go or any banking app.</p><details class="tng-payment"><summary><span class="tng-payment-name"><span class="tng-mark" aria-hidden="true">TNG</span><span>Touch ’n Go / DuitNow QR</span></span><span class="tng-status" id="tng-status">NOT ACTIVE YET</span></summary><div class="tng-content"><p class="fine" id="tng-description">Touch ’n Go eWallet payment is being set up. Please prepare your order request first; the final amount and payment details must be confirmed before paying.</p><div id="tng-ready" class="hidden"><p id="tng-merchant" class="fine"></p><img id="tng-qr" class="hidden" alt="DuitNow payment QR for LEE AN" width="827" height="1280" loading="lazy"><a id="tng-download" class="button secondary full hidden" download="Teasire-DuitNow-QR.png">Save QR image ↓</a><a id="tng-open" class="button full hidden" target="_blank" rel="noopener noreferrer">Open payment link ↗</a><p class="fine">Use your banking or eWallet app to scan the QR. On the same phone, save the QR and choose the image from your app’s scanner. Pay the exact total from your order and check the recipient name before confirming.</p><p class="fine">Payments are checked manually. Preparing an order or viewing this QR does not confirm payment.</p></div></div></details></li><li><p>Send your receipt in the same WhatsApp chat. We’ll confirm and pack your order.</p><div class="step-tools"><a id="tng-receipt" class="link hidden" target="_blank" rel="noopener noreferrer">Share your receipt on WhatsApp ↗</a></div></li></ol><p class="fine what-next"><strong>What happens next.</strong> We confirm on WhatsApp once we’ve checked your payment. ${wholeRanges(packingText)} ${wholeRanges(courierText)} We send your tracking number on WhatsApp.</p><details class="card-availability"><summary>Online banking, card & eWallet</summary><div class="payment-option"><span>FPX · Credit / debit card · eWallet</span><small id="online-status">NOT ACTIVE YET</small></div><p class="fine" id="online-description">Online payment is being set up. Please pay by DuitNow QR for now.</p><p class="fine">Online payments are made on Billplz’s secure page. No card or bank details are entered on this site.</p></details></section></div><aside class="panel glass"><span class="eyebrow">IN YOUR BAG</span><h3 aria-level="2">Your tea selection</h3><div id="checkout-items"></div><div id="checkout-totals"></div></aside></div></div>`;
+    )}</select></label></div><label class="field">Delivery address *<textarea id="customer-address" autocomplete="street-address" maxlength="300" rows="3" required></textarea></label><label class="field">Anything you’d like us to know?<textarea id="customer-notes" maxlength="1000" rows="3" placeholder="Taste preferences or gifting requests…"></textarea></label><p class="fine">Your details stay on this page until you choose to pay online, open WhatsApp or copy your request.</p><p class="order-total" id="order-total"></p><button class="button" id="prepare" type="submit">Prepare order request ↗</button></form><section class="pay-card" id="pay-card" aria-labelledby="pay-title"><h3 id="pay-title" aria-level="2">How to pay</h3><p class="fine online-only hidden">Pay online by FPX online banking, card or eWallet in one step. Or pay by DuitNow QR:</p><div id="order-review" class="pay-summary hidden" tabindex="-1"><p class="pay-ref"><span class="eyebrow">YOUR ORDER</span><strong id="order-ref"></strong></p><div class="pay-amount"><span class="eyebrow">AMOUNT TO PAY</span><strong id="pay-amount"></strong><button class="button secondary" id="copy-amount" type="button" aria-label="Copy amount">Copy<span> amount</span></button></div><p class="fine">This is a draft. No order has been sent and no payment has been taken.</p><p class="fine" id="next-step"></p><button class="button full hidden" id="pay-online" type="button">Pay online ↗</button><p id="pay-status" role="status" class="fine"></p></div><ol class="order-steps"><li><p>Send your order on WhatsApp. Your total already includes delivery.</p><div class="step-tools"><div class="request-actions"><a id="send-request" class="button hidden" target="_blank" rel="noopener noreferrer">Send my order on WhatsApp ↗</a><button class="button secondary" id="copy-request" type="button">Copy order</button></div><p id="copy-status" role="status" class="fine"></p><details class="order-message"><summary>See the message</summary><label class="field">Your order, as it will be sent<textarea id="request-text" readonly rows="10"></textarea></label></details></div></li><li><p>Pay <span id="step-amount">the total</span> with the DuitNow QR below, using Touch ’n Go or any banking app.</p><details class="tng-payment"><summary><span class="tng-payment-name"><span class="tng-mark" aria-hidden="true">TNG</span><span>Touch ’n Go / DuitNow QR</span></span><span class="tng-status" id="tng-status">${pagePay.status}</span></summary><div class="tng-content"><p class="fine" id="tng-description">${pagePay.note}</p><div id="tng-ready"${pagePay.ready ? "" : ' class="hidden"'}><p id="tng-merchant" class="fine">${esc(pagePay.recipient)}</p><img id="tng-qr"${pagePay.qr ? ` src="${esc(pagePay.qr)}"` : ' class="hidden"'} alt="${esc(pagePay.qrAlt)}" width="827" height="1280" loading="lazy"><a id="tng-download" class="button secondary full${pagePay.qr ? "" : " hidden"}"${pagePay.qr ? ` href="${esc(pagePay.qr)}"` : ""} download="Teasire-DuitNow-QR.png">Save QR image ↓</a><a id="tng-open" class="button full${pagePay.link ? "" : " hidden"}"${pagePay.link ? ` href="${esc(pagePay.link)}"` : ""} target="_blank" rel="noopener noreferrer">Open payment link ↗</a><p class="fine">Use your banking or eWallet app to scan the QR. On the same phone, save the QR and choose the image from your app’s scanner. Pay the exact total from your order and check the recipient name before confirming.</p><p class="fine">Payments are checked manually. Preparing an order or viewing this QR does not confirm payment.</p></div></div></details></li><li><p>Send your receipt in the same WhatsApp chat. We’ll confirm and pack your order.</p><div class="step-tools"><a id="tng-receipt" class="link${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.receiptLink)}"` : ""} target="_blank" rel="noopener noreferrer">Share your receipt on WhatsApp ↗</a></div></li></ol><p class="fine what-next"><strong>What happens next.</strong> We confirm on WhatsApp once we’ve checked your payment. ${wholeRanges(packingText)} ${wholeRanges(courierText)} We send your tracking number on WhatsApp.</p><details class="card-availability"><summary>Online banking, card & eWallet</summary><div class="payment-option"><span>FPX · Credit / debit card · eWallet</span><small id="online-status">NOT ACTIVE YET</small></div><p class="fine" id="online-description">Online payment is being set up. Please pay by DuitNow QR for now.</p><p class="fine">Online payments are made on Billplz’s secure page. No card or bank details are entered on this site.</p></details></section></div><aside class="panel glass"><span class="eyebrow">IN YOUR BAG</span><h3 aria-level="2">Your tea selection</h3><div id="checkout-items"></div><div id="checkout-totals"></div></aside></div></div>`;
 }
 // Tea total, delivery for the chosen location (see deliveryFor) and the total to pay.
 // delivery and total are null until a location is chosen.
@@ -1977,16 +2084,12 @@ function updatePayNote() {
 // naming the order once one is prepared.
 function updateReceipt() {
   const link = $("#tng-receipt");
-  if (!link || !businessPhone) return;
-  link.href =
-    "https://wa.me/" +
-    businessPhone +
-    "?text=" +
-    encodeURIComponent(
-      "Hello Teasire! Here is my payment receipt for " +
-        (whatsappOrder ? "order " + whatsappOrder : "my order") +
-        ".",
-    );
+  if (!link) return;
+  if (!businessPhone) {
+    link.classList.add("hidden");
+    return;
+  }
+  link.href = waLink(businessPhone, receiptText(whatsappOrder));
   link.classList.remove("hidden");
 }
 function updateOrderWhatsApp() {
@@ -2310,80 +2413,56 @@ function renderSavedBlends() {
   );
 }
 
+// Put what payInfo() worked out on the page, then note it for the order steps.
+// The saved page already shows it; this brings it up to date with the fetched
+// file, and fills in a copy of a page saved before it was written in.
+function showPay(pay) {
+  $("#whatsapp-message").textContent = pay.chatLine;
+  showLink($("#whatsapp-link"), pay.chatLink);
+  $("#whatsapp-link").dataset.phone = pay.phone;
+  if ($("#tng-status")) {
+    $("#tng-status").textContent = pay.status;
+    $("#tng-description").textContent = pay.note;
+    $("#tng-merchant").textContent = pay.recipient;
+    const qr = $("#tng-qr");
+    if (pay.qr && qr.getAttribute("src") !== pay.qr) qr.src = pay.qr;
+    qr.alt = pay.qrAlt;
+    qr.classList.toggle("hidden", !pay.qr);
+    showLink($("#tng-download"), pay.qr);
+    showLink($("#tng-open"), pay.link);
+    $("#tng-ready").classList.toggle("hidden", !pay.ready);
+  }
+  notePay();
+}
+// A link shows only while it has somewhere to lead.
+function showLink(link, href) {
+  if (href) link.href = href;
+  else link.removeAttribute("href");
+  link.classList.toggle("hidden", !href);
+}
+// The order steps go by what the page shows: the WhatsApp number its panel
+// links to and, on the bag page, whether the DuitNow QR is there. Noted from
+// the saved page at once, so an order prepared before the file below arrives,
+// or when it can't be fetched, still matches what the page shows.
+function notePay() {
+  businessPhone = $("#whatsapp-link").dataset.phone || "";
+  qrReady = Boolean(
+    $("#tng-ready") && !$("#tng-ready").classList.contains("hidden"),
+  );
+  updatePayNote();
+  updateOrderWhatsApp();
+  updatePaidWhatsApp();
+  updateReceipt();
+}
+notePay();
 fetch("config/business.json")
   .then((r) => {
     if (!r.ok) throw new Error("Config unavailable");
     return r.json();
   })
   .then((config) => {
-    const phone = String(config.whatsappNumber || "").replace(/[+\s()-]/g, "");
     renderBusinessDetails(config);
-    if (/^[1-9][0-9]{7,14}$/.test(phone)) {
-      document.querySelector("#whatsapp-message").textContent =
-        "Ask us about your tea blend, gifting ideas or order.";
-      const link = document.querySelector("#whatsapp-link");
-      link.href =
-        "https://wa.me/" +
-        phone +
-        "?text=" +
-        encodeURIComponent(
-          "Hello Teasire! I would like to ask about your teas.",
-        );
-      link.classList.remove("hidden");
-      businessPhone = phone;
-      updatePayNote();
-      updateOrderWhatsApp();
-      updatePaidWhatsApp();
-      updateReceipt();
-    }
-    const tng = config.touchNGo || {};
-    if (
-      page === "checkout" &&
-      tng.enabled &&
-      tng.merchantName &&
-      (tng.qrImage || tng.paymentLink)
-    ) {
-      document.querySelector("#tng-status").textContent = "PAY WHEN YOU ORDER";
-      // The steps around the QR already say what to do; the "being set up" note goes.
-      document.querySelector("#tng-description").textContent = "";
-      document.querySelector("#tng-merchant").textContent =
-        "Payment recipient: " + tng.merchantName;
-      let ready = false;
-      if (
-        typeof tng.qrImage === "string" &&
-        /^assets\/[a-zA-Z0-9_./-]+$/.test(tng.qrImage) &&
-        !tng.qrImage.includes("..")
-      ) {
-        const qr = document.querySelector("#tng-qr");
-        qr.src = tng.qrImage;
-        qr.classList.remove("hidden");
-        const download = $("#tng-download");
-        download.href = tng.qrImage;
-        download.classList.remove("hidden");
-        ready = true;
-      }
-      if (typeof tng.paymentLink === "string") {
-        try {
-          const url = new URL(tng.paymentLink);
-          if (
-            url.protocol === "https:" &&
-            ["payment.tngdigital.com.my", "pay.tngdigital.com.my"].includes(
-              url.hostname,
-            )
-          ) {
-            const link = document.querySelector("#tng-open");
-            link.href = url.href;
-            link.classList.remove("hidden");
-            ready = true;
-          }
-        } catch {}
-      }
-      if (ready) {
-        document.querySelector("#tng-ready").classList.remove("hidden");
-        qrReady = true;
-        updatePayNote();
-      }
-    }
+    showPay(payInfo(config));
   })
   .catch(() => {});
 
