@@ -180,13 +180,14 @@ const brewText = (t) => {
     : "";
 };
 // Tea leaves have caffeine; flowers and fruit alone have none. Only a tea
-// marked caffeine: false is called caffeine-free, and a tea with neither a
-// known leaf nor that mark says nothing about caffeine rather than guess.
+// marked caffeine: false, with no tea leaf in its ingredients, is called
+// caffeine-free, and a tea with neither a known leaf nor that mark says
+// nothing about caffeine rather than guess.
 const caffeineText = (t) =>
-  t.caffeine === false
-    ? "Naturally caffeine-free."
-    : t.caffeine || teaLeaf(t)
-      ? "Contains caffeine."
+  t.caffeine || teaLeaf(t)
+    ? "Contains caffeine."
+    : t.caffeine === false
+      ? "Naturally caffeine-free."
       : "";
 const productUrl = (id) => "tea-" + id + ".html";
 // Price in RM for 10 teabags of a blend made in the Blend Studio.
@@ -466,9 +467,30 @@ function businessInfo(config) {
     phone: /^[1-9][0-9]{7,14}$/.test(phone) ? phone : "",
   };
 }
-const pageBusiness = businessInfo(
-  typeof siteConfig === "object" ? siteConfig : null,
-);
+// config/business.json as the build was given it (in the browser, nothing).
+const pageConfig = typeof siteConfig === "object" ? siteConfig : null;
+const pageBusiness = businessInfo(pageConfig);
+// The footer's links to the shop's social pages: full https:// addresses only.
+function socialLinks(config) {
+  const details = config?.business || {};
+  return [
+    ["Instagram", details.instagram],
+    ["Facebook", details.facebook],
+    ["TikTok", details.tiktok],
+  ]
+    .filter(([, url]) => {
+      try {
+        return new URL(url).protocol === "https:";
+      } catch {
+        return false;
+      }
+    })
+    .map(
+      ([label, url]) =>
+        `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`,
+    )
+    .join("");
+}
 // A link that opens WhatsApp to the shop with a message ready to send.
 const waLink = (phone, text) =>
   "https://wa.me/" + phone + "?text=" + encodeURIComponent(text);
@@ -529,7 +551,7 @@ function payInfo(config) {
     link,
   };
 }
-const pagePay = payInfo(typeof siteConfig === "object" ? siteConfig : null);
+const pagePay = payInfo(pageConfig);
 const phoneText = (phone) =>
   phone
     .replace(/^60(1\d)(\d{3,4})(\d{4})$/, "+60 $1-$2 $3")
@@ -560,7 +582,7 @@ function contactDetails(info) {
   return `<p id="policy-contact">${ways.length ? "Message us on " + ways.join(" or ") + "." : "Message us on WhatsApp using the button at the bottom of any page."}</p>${info.address ? `<p id="policy-address">Address: ${esc(info.address)}</p>` : ""}${info.name ? `<p class="fine" id="policy-business">${operatorLine(info)}.</p>` : ""}`;
 }
 function footer() {
-  return `<footer class="site-footer"><div class="footer-top"><div>${brand()}<p class="footer-mood">A small pause.<br>A cup that feels like you.</p></div><nav class="footer-links" aria-label="Footer navigation">${signatureMenu("Signature Blend", true)}${navItems.map(([url, label]) => `<a href="${url}">${label}</a>`).join("")}</nav></div><div class="footer-legal"><p class="footer-business" id="business-details">${footerBusiness(pageBusiness)}</p><nav class="footer-policies" aria-label="Shop policies"><a href="policies.html#delivery">Delivery</a><a href="policies.html#returns">Returns</a><a href="policies.html#terms">Terms</a><a href="policies.html#privacy">Privacy</a><span id="social-links"></span></nav></div><div class="footer-bottom"><span>Thoughtfully blended. Personally yours.</span><span>© 2026 Teasire · Malaysia</span></div></footer><aside aria-label="Shortcuts">${bagLink(true)}<button class="whatsapp-float" id="whatsapp-toggle" aria-label="WhatsApp enquiries" aria-expanded="false" aria-controls="whatsapp-panel"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15.1 15.1 0 0 0 2.9 23.5L.8 31.2l7.9-2.1A15.1 15.1 0 1 0 16 .8Zm0 27.6a12.4 12.4 0 0 1-6.3-1.7l-.5-.3-4.7 1.2 1.3-4.6-.3-.5a12.5 12.5 0 1 1 10.5 5.9Zm6.9-9.3c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.8-1.1-1-1.8-2.2-2-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.2-.4.4-.6.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.8-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.2.8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 2.2-.9 2.5-1.8.3-.9.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg><span>WhatsApp</span></button></aside><section class="whatsapp-panel glass hidden" id="whatsapp-panel" aria-labelledby="whatsapp-title"><button class="plain whatsapp-close" id="whatsapp-close" aria-label="Close WhatsApp enquiries">✕</button><h3 id="whatsapp-title" aria-level="2">Let’s talk tea.</h3><p id="whatsapp-message">${pagePay.chatLine}</p><a id="whatsapp-link" class="button full${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.chatLink)}" data-phone="${pagePay.phone}"` : ""} target="_blank" rel="noopener noreferrer">Open WhatsApp ↗</a><a class="link" href="checkout.html">Prepare an order request ↗</a></section><div class="toast" id="toast" role="status"></div>`;
+  return `<footer class="site-footer"><div class="footer-top"><div>${brand()}<p class="footer-mood">A small pause.<br>A cup that feels like you.</p></div><nav class="footer-links" aria-label="Footer navigation">${signatureMenu("Signature Blend", true)}${navItems.map(([url, label]) => `<a href="${url}">${label}</a>`).join("")}</nav></div><div class="footer-legal"><p class="footer-business" id="business-details">${footerBusiness(pageBusiness)}</p><nav class="footer-policies" aria-label="Shop policies"><a href="policies.html#delivery">Delivery</a><a href="policies.html#returns">Returns</a><a href="policies.html#terms">Terms</a><a href="policies.html#privacy">Privacy</a><span id="social-links">${socialLinks(pageConfig)}</span></nav></div><div class="footer-bottom"><span>Thoughtfully blended. Personally yours.</span><span>© 2026 Teasire · Malaysia</span></div></footer><aside aria-label="Shortcuts">${bagLink(true)}<button class="whatsapp-float" id="whatsapp-toggle" aria-label="WhatsApp enquiries" aria-expanded="false" aria-controls="whatsapp-panel"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15.1 15.1 0 0 0 2.9 23.5L.8 31.2l7.9-2.1A15.1 15.1 0 1 0 16 .8Zm0 27.6a12.4 12.4 0 0 1-6.3-1.7l-.5-.3-4.7 1.2 1.3-4.6-.3-.5a12.5 12.5 0 1 1 10.5 5.9Zm6.9-9.3c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.8-1.1-1-1.8-2.2-2-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.2-.4.4-.6.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.8-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.2.8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 2.2-.9 2.5-1.8.3-.9.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg><span>WhatsApp</span></button></aside><section class="whatsapp-panel glass hidden" id="whatsapp-panel" aria-labelledby="whatsapp-title"><button class="plain whatsapp-close" id="whatsapp-close" aria-label="Close WhatsApp enquiries">✕</button><h3 id="whatsapp-title" aria-level="2">Let’s talk tea.</h3><p id="whatsapp-message">${pagePay.chatLine}</p><a id="whatsapp-link" class="button full${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.chatLink)}" data-phone="${pagePay.phone}"` : ""} target="_blank" rel="noopener noreferrer">Open WhatsApp ↗</a><a class="link" href="checkout.html">Prepare an order request ↗</a></section><div class="toast" id="toast" role="status"></div>`;
 }
 // A tea's card. On a series page the cards come straight after the page's
 // title, so there their names count as second-level headings (`level`), and
@@ -2085,24 +2107,16 @@ function updatePayNote() {
 function updateReceipt() {
   const link = $("#tng-receipt");
   if (!link) return;
-  if (!businessPhone) {
-    link.classList.add("hidden");
-    return;
-  }
-  link.href = waLink(businessPhone, receiptText(whatsappOrder));
-  link.classList.remove("hidden");
+  showLink(
+    link,
+    businessPhone && waLink(businessPhone, receiptText(whatsappOrder)),
+  );
 }
 function updateOrderWhatsApp() {
   const link = $("#send-request");
   if (!link) return;
   const text = $("#request-text").value;
-  if (!businessPhone || !text) {
-    link.classList.add("hidden");
-    return;
-  }
-  link.href =
-    "https://wa.me/" + businessPhone + "?text=" + encodeURIComponent(text);
-  link.classList.remove("hidden");
+  showLink(link, businessPhone && text && waLink(businessPhone, text));
 }
 // Online payment (Billplz, through the payments worker in ../worker).
 function updatePayOnline(total) {
@@ -2240,13 +2254,8 @@ async function showPaymentResult(billId) {
 }
 function updatePaidWhatsApp() {
   const link = $("#paid-whatsapp");
-  if (!link || !businessPhone || !paidMessage) return;
-  link.href =
-    "https://wa.me/" +
-    businessPhone +
-    "?text=" +
-    encodeURIComponent(paidMessage);
-  link.classList.remove("hidden");
+  if (!link || !paidMessage) return;
+  showLink(link, businessPhone && waLink(businessPhone, paidMessage));
 }
 if (page === "checkout" || page === "policies")
   fetch("config/payments.json")
@@ -2298,26 +2307,9 @@ if (page === "checkout" || page === "policies")
 // Refresh the business details from the fetched config/business.json, with
 // the same markup the pages were saved with.
 function renderBusinessDetails(config) {
-  const info = businessInfo(config),
-    details = config.business || {};
+  const info = businessInfo(config);
   $("#business-details").innerHTML = footerBusiness(info);
-  $("#social-links").innerHTML = [
-    ["Instagram", details.instagram],
-    ["Facebook", details.facebook],
-    ["TikTok", details.tiktok],
-  ]
-    .filter(([, url]) => {
-      try {
-        return new URL(url).protocol === "https:";
-      } catch {
-        return false;
-      }
-    })
-    .map(
-      ([label, url]) =>
-        `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`,
-    )
-    .join("");
+  $("#social-links").innerHTML = socialLinks(config);
   const contact = $("#policy-contact-details");
   if (contact) contact.innerHTML = contactDetails(info);
 }
@@ -2417,6 +2409,7 @@ function renderSavedBlends() {
 // The saved page already shows it; this brings it up to date with the fetched
 // file, and fills in a copy of a page saved before it was written in.
 function showPay(pay) {
+  const focused = document.activeElement;
   $("#whatsapp-message").textContent = pay.chatLine;
   showLink($("#whatsapp-link"), pay.chatLink);
   $("#whatsapp-link").dataset.phone = pay.phone;
@@ -2432,6 +2425,13 @@ function showPay(pay) {
     showLink($("#tng-open"), pay.link);
     $("#tng-ready").classList.toggle("hidden", !pay.ready);
   }
+  // A link that had focus and has just been hidden hands it on: to its card's
+  // heading on the bag page, or to the WhatsApp panel's close button.
+  if (focused?.matches("a") && !focused.getClientRects().length)
+    (
+      focused.closest("details")?.querySelector("summary") ||
+      focused.closest("#whatsapp-panel")?.querySelector("#whatsapp-close")
+    )?.focus();
   notePay();
 }
 // A link shows only while it has somewhere to lead.
@@ -2445,6 +2445,7 @@ function showLink(link, href) {
 // the saved page at once, so an order prepared before the file below arrives,
 // or when it can't be fetched, still matches what the page shows.
 function notePay() {
+  const wasReady = qrReady;
   businessPhone = $("#whatsapp-link").dataset.phone || "";
   qrReady = Boolean(
     $("#tng-ready") && !$("#tng-ready").classList.contains("hidden"),
@@ -2453,6 +2454,9 @@ function notePay() {
   updateOrderWhatsApp();
   updatePaidWhatsApp();
   updateReceipt();
+  // An order prepared before the QR came or went is prepared again, so its
+  // message says how it will be paid.
+  if (whatsappOrder && qrReady !== wasReady) $("#prepare").click();
 }
 notePay();
 fetch("config/business.json")
