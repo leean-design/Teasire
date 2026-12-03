@@ -917,13 +917,14 @@ function updateChoices() {
       else b.removeAttribute("title");
     });
 }
-// How to brew the blend, from its tea base, as on the tea pages: "How to brew.
-// Use one teabag per cup… Contains caffeine." Empty without a base.
+// Whether the blend has caffeine and how to brew it, from its tea base, as on
+// the tea pages: "Contains caffeine. How to brew. Use one teabag per cup…".
+// Empty without a base.
 function brewLine() {
   const recipe = { ingredients: blendParts().map((x) => x.name) },
     brew = brewText(recipe);
   return brew
-    ? `<p class="fine blend-brew"><strong>How to brew.</strong> ${wholeRanges(brew)} ${caffeineText(recipe)}</p>`
+    ? `<p class="fine blend-brew">${caffeineText(recipe)}<br><strong>How to brew.</strong> ${wholeRanges(brew)}</p>`
     : "";
 }
 function renderSummary() {
@@ -988,6 +989,20 @@ const caffeineFree = teas
 // buttons once it's chosen: "Rosy & expressive · 4 blends with rose".
 const moods = [
   { id: "all", chip: "Surprise me" },
+  // Only while there are two or more caffeine-free blends: a wheel of one tea
+  // has nothing to choose, and an empty one can't turn. It sits second, beside
+  // "Surprise me", which also keeps the seven buttons in even rows on phones.
+  ...(caffeineFree.length > 1
+    ? [
+        {
+          id: "caffeine-free",
+          chip: "Caffeine-free",
+          name: "Caffeine-free",
+          line: "blends without tea\u00a0leaves",
+          teas: caffeineFree,
+        },
+      ]
+    : []),
   {
     id: "rosy",
     chip: "Rosy",
@@ -1032,18 +1047,6 @@ const moods = [
       "osmanthus-black-tea-red-dates",
     ],
   },
-  // Only while there is a caffeine-free blend: an empty wheel can't turn.
-  ...(caffeineFree.length
-    ? [
-        {
-          id: "caffeine-free",
-          chip: "Caffeine-free",
-          name: "Caffeine-free",
-          line: "blends without tea leaves",
-          teas: caffeineFree,
-        },
-      ]
-    : []),
 ];
 const moodTeas = (mood) =>
   mood.teas ? teas.filter((t) => mood.teas.includes(t.id)) : teas;

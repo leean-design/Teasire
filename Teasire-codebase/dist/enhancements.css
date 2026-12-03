@@ -1844,6 +1844,14 @@ details > summary {
 .wheel-spin[aria-disabled="true"] {
   cursor: default;
 }
+/* Between phones and the width where all seven fit on one line, the buttons
+   go four and three instead of six and one alone. */
+@media (min-width: 481px) and (max-width: 759px) {
+  .moods {
+    max-width: 420px;
+    margin-inline: auto;
+  }
+}
 .mood-line {
   margin: 14px 0 34px;
   font-family: Lora, Georgia, serif;
@@ -2074,7 +2082,7 @@ details > summary {
 }
 @media (max-width: 480px) {
   .mood {
-    padding: 9px 14px;
+    padding: 9px 12px;
   }
   .mood-line {
     font-size: 15px;
