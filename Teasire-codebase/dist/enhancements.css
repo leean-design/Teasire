@@ -2493,10 +2493,13 @@ body:has(#whatsapp-panel:not(.hidden)) .bag-float {
 .order-steps .tng-payment {
   margin: 14px 0 6px;
 }
-.what-next {
+/* The bag's "What happens next." and the Blend Studio's "How to brew." lines. */
+.what-next,
+.blend-brew {
   margin: 20px 0 6px;
 }
-.what-next strong {
+.what-next strong,
+.blend-brew strong {
   font-weight: 600;
   color: var(--night);
 }

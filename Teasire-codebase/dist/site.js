@@ -917,6 +917,15 @@ function updateChoices() {
       else b.removeAttribute("title");
     });
 }
+// How to brew the blend, from its tea base, as on the tea pages: "How to brew.
+// Use one teabag per cup… Contains caffeine." Empty without a base.
+function brewLine() {
+  const recipe = { ingredients: blendParts().map((x) => x.name) },
+    brew = brewText(recipe);
+  return brew
+    ? `<p class="fine blend-brew"><strong>How to brew.</strong> ${wholeRanges(brew)} ${caffeineText(recipe)}</p>`
+    : "";
+}
 function renderSummary() {
   const c = calculate();
   $("#blend-summary").innerHTML =
@@ -928,7 +937,9 @@ function renderSummary() {
       )
       .join("") +
     `<div class="summary-row"><span>Total</span><strong>${c.sum}%</strong></div><div class="summary-row"><span>${blend.qty} teabags</span><strong>${rm(c.price)}</strong></div>` +
-    (c.errors.length ? `<p class="notice">${c.errors.join("<br>")}</p>` : "");
+    (c.errors.length
+      ? `<p class="notice">${c.errors.join("<br>")}</p>`
+      : brewLine());
   $("#blend-save").disabled = !!c.errors.length;
   $("#blend-request").disabled = !!c.errors.length;
   renderBlendPreview();
@@ -966,6 +977,11 @@ function pricing() {
     },
   ])}</div><div class="grid two" style="margin-top:35px"><div class="panel glass"><h3 aria-level="2">Custom blending</h3><p>Choose your tea base and botanical notes in the Blend Studio. Custom blends start at 10 individually packed teabags.</p><a class="link" href="blend-studio.html">Explore the Blend Studio ↗</a></div><div class="panel glass"><h3 aria-level="2">Delivery</h3><p>Delivery per order: ${deliveryFeesText}. ${sentence(freeDeliveryText)}.</p><a class="link" href="checkout.html">Review your bag ↗</a></div></div></div>`;
 }
+// The blends marked caffeine: false that have no tea leaves, for the wheel's
+// Caffeine-free mood (it follows the tea list, so a new one joins by itself).
+const caffeineFree = teas
+  .filter((t) => t.caffeine === false && !hasTeaLeaves(t))
+  .map((t) => t.id);
 // Discover: the tea wheel. Each mood's wheel holds the teas listed for it, by
 // id (a tea can be in more than one mood); a mood without a list holds every tea.
 // `chip` is the mood's button; `name` and `line` make the line under the
@@ -1016,6 +1032,18 @@ const moods = [
       "osmanthus-black-tea-red-dates",
     ],
   },
+  // Only while there is a caffeine-free blend: an empty wheel can't turn.
+  ...(caffeineFree.length
+    ? [
+        {
+          id: "caffeine-free",
+          chip: "Caffeine-free",
+          name: "Caffeine-free",
+          line: "blends without tea leaves",
+          teas: caffeineFree,
+        },
+      ]
+    : []),
 ];
 const moodTeas = (mood) =>
   mood.teas ? teas.filter((t) => mood.teas.includes(t.id)) : teas;
