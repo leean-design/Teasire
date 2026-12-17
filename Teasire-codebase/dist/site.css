@@ -35,6 +35,28 @@
     U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
     U+2215, U+FEFF, U+FFFD;
 }
+/* Stand-ins sized like Lora and Montserrat, used for the moment before the
+   fonts arrive: lines then break in the same places, so text doesn't jump
+   when the fonts take over. Phones without Arial or Times New Roman (most
+   Android phones) use their own fonts, as before. */
+@font-face {
+  font-family: "Montserrat fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 110.82%;
+  ascent-override: 87.53%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Lora fallback";
+  src:
+    local("Times New Roman"), local("TimesNewRomanPSMT"),
+    local("Liberation Serif");
+  size-adjust: 112.91%;
+  ascent-override: 89.45%;
+  descent-override: 23.91%;
+  line-gap-override: 0%;
+}
 /* Letters beyond basic Latin, as in Nguyễn or Łucja, for the names and notes
    visitors type. A browser fetches one of these files only when a page shows
    such a letter. */
@@ -124,6 +146,7 @@ body {
   color: var(--night);
   font:
     13px Montserrat,
+    "Montserrat fallback",
     sans-serif;
   overflow-x: hidden;
 }
@@ -264,14 +287,6 @@ small,
   color: var(--green);
   padding: 8px;
   font-size: 11px;
-}
-.pill {
-  background: #ffffff30;
-  border: 1px solid #75888650;
-  border-radius: 24px;
-  padding: 10px 15px;
-  font-size: 11px;
-  color: var(--night);
 }
 .logo {
   font-size: 27px;
@@ -567,10 +582,6 @@ textarea {
   border-radius: 8px;
   color: var(--night);
   margin-top: 9px;
-}
-input[type="range"] {
-  padding: 0;
-  accent-color: var(--green);
 }
 .summary-row {
   display: flex;
@@ -1360,6 +1371,7 @@ body:before {
   box-shadow: 0 8px 30px #060d0c25;
   font:
     11px Montserrat,
+    "Montserrat fallback",
     sans-serif;
   transition: transform 0.25s;
 }
@@ -1494,12 +1506,12 @@ body:before {
 h1,
 h2,
 h3 {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-weight: 400;
   letter-spacing: -0.035em;
 }
 .logo {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 32px;
   font-weight: 500;
   gap: 10px;
@@ -1597,11 +1609,6 @@ body:before,
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
-}
-.header-tools .pill {
-  background: white;
-  border-color: #dfe3df;
-  border-radius: 0;
 }
 .menu-btn {
   display: none;
@@ -1761,9 +1768,6 @@ body:before,
 .product-layout {
   column-gap: 8%;
   row-gap: 30px;
-}
-.product-layout > img {
-  border-radius: 0;
 }
 .notice {
   background: #f7f8f5;

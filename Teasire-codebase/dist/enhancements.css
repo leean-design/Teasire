@@ -19,7 +19,6 @@ small,
 }
 .button,
 .plain,
-.pill,
 .link {
   font-size: 12px;
 }
@@ -27,8 +26,7 @@ small,
   min-height: 46px;
   line-height: 1.5;
 }
-.plain,
-.pill {
+.plain {
   min-height: 44px;
 }
 .skip-link {
@@ -67,7 +65,7 @@ h4 {
   overflow-wrap: break-word;
 }
 h4 {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 20px;
   font-weight: 400;
   margin: 0 0 12px;
@@ -193,6 +191,7 @@ h4 {
   padding: 10px 12px;
   font:
     12px Montserrat,
+    "Montserrat fallback",
     sans-serif;
   white-space: nowrap;
   background: #fff;
@@ -222,7 +221,6 @@ h4 {
   line-height: 1.8;
 }
 .product-details details summary {
-  font-size: 14px;
   padding-block: 8px;
   min-height: 44px;
 }
@@ -234,9 +232,6 @@ details > p {
   background: linear-gradient(135deg, #fff, #fafbf8);
   box-shadow: 0 6px 25px #17201d04;
 }
-.panel p {
-  font-size: 14px;
-}
 .builder-layout .panel h3 {
   font-size: 23px;
   line-height: 1.4;
@@ -245,7 +240,7 @@ details > p {
   top: 30px;
 }
 .field {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   margin: 22px 0;
 }
@@ -337,7 +332,7 @@ textarea {
 .cart-actions {
   gap: 7px;
   flex-wrap: wrap;
-  font-size: 13px;
+  font-size: 14px;
 }
 .cart-actions button {
   width: 44px;
@@ -384,12 +379,8 @@ textarea {
   background: #fff;
   margin: 20px auto;
 }
-.tng-content .link {
-  display: inline-block;
-  margin: 18px 0 3px;
-}
 .card-availability summary {
-  font-size: 13px;
+  font-size: 14px;
   min-height: 44px;
   padding-block: 10px;
 }
@@ -430,7 +421,7 @@ textarea {
 }
 .whatsapp-float {
   min-height: 52px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .toast {
   max-width: calc(100vw - 36px);
@@ -483,7 +474,7 @@ textarea {
   margin-bottom: 25px;
 }
 .mobile-menu-label {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 25px;
 }
 .mobile-menu-top button {
@@ -496,7 +487,7 @@ textarea {
 }
 .mobile-menu a,
 .mobile-menu .signature-menu > summary {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 30px;
   line-height: 1.5;
 }
@@ -508,6 +499,7 @@ textarea {
   padding: 18px 6%;
   font:
     14px Montserrat,
+    "Montserrat fallback",
     sans-serif;
   line-height: 1.8;
 }
@@ -538,10 +530,6 @@ textarea {
   }
   .header-tools {
     gap: 3px;
-  }
-  .header-tools .pill {
-    font-size: 11px;
-    padding: 10px;
   }
   .menu-btn {
     min-width: 44px;
@@ -741,19 +729,19 @@ textarea {
 
 /* Prices */
 .product-foot strong {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 15px;
   font-weight: 500;
   color: var(--night);
 }
 .price-tag {
   margin: 4px 0 0;
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 26px;
   color: var(--night);
 }
 .price-tag span {
-  font-family: Montserrat, sans-serif;
+  font-family: Montserrat, "Montserrat fallback", sans-serif;
   font-size: 13px;
   color: var(--green);
 }
@@ -866,18 +854,18 @@ details > summary {
 .footer-signature .signature-dropdown > a {
   font-size: 14px !important;
 }
-.pill,
-.bag-count,
+.bag-count {
+  font-size: 13px;
+}
 .footer-legal,
 .footer-policies a,
 .footer-bottom {
-  font-size: 13px;
+  font-size: 14px;
 }
 .menu-btn {
   font-size: 22px;
 }
 /* More specific earlier rules that the sizes above don't reach. */
-.header-tools .pill,
 .header-tools .bag-count {
   font-size: 13px;
 }
@@ -970,7 +958,7 @@ details > summary {
 }
 .film-hero h1 {
   margin: 0;
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-weight: 400;
   font-size: clamp(44px, 5.6vw, 78px);
   line-height: 1.04;
@@ -1151,7 +1139,7 @@ details > summary {
 }
 .shop-series-head h3 {
   margin: 0;
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-weight: 400;
   font-size: 26px;
 }
@@ -1167,7 +1155,7 @@ details > summary {
 }
 .quiz-nudge h3 {
   margin: 8px 0 6px;
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-weight: 400;
   font-size: 26px;
 }
@@ -1188,7 +1176,7 @@ details > summary {
   gap: 2px;
 }
 .card-price small {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--green);
 }
 /* A tea's name comes first, in bold, then what's in it, then its notes in a
@@ -1198,7 +1186,7 @@ details > summary {
   color: var(--green);
 }
 .tea-notes {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-style: italic;
   letter-spacing: 0.02em;
   color: #5f706a;
@@ -1208,7 +1196,7 @@ details > summary {
   font-weight: 600;
 }
 .product .tea-blend {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   margin: 0 0 3px;
 }
@@ -1217,11 +1205,6 @@ details > summary {
   line-height: 1.5;
   letter-spacing: 0;
   margin: 0 0 14px;
-}
-@media (max-width: 750px) {
-  .product .tea-notes {
-    font-size: 13px;
-  }
 }
 .product-details h1 {
   margin-bottom: 12px;
@@ -1236,16 +1219,12 @@ details > summary {
   margin: 0 0 22px;
 }
 .cart-item .tea-blend {
-  font-size: 13px;
-  margin: 2px 0 4px;
-}
-.notice .tea-blend {
   font-size: 14px;
-  margin: -4px 0 12px;
+  margin: 2px 0 4px;
 }
 .pricing-table .tea-blend {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   margin-top: 2px;
 }
 
@@ -1665,7 +1644,7 @@ details > summary {
   white-space: nowrap;
 }
 .trio-share {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 18px;
   color: var(--night);
 }
@@ -1706,7 +1685,7 @@ details > summary {
 .blend-label .label-name {
   margin: 0;
   min-height: 2.3em;
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-style: italic;
   font-size: 30px;
   line-height: 1.15;
@@ -1854,7 +1833,7 @@ details > summary {
 }
 .mood-line {
   margin: 14px 0 34px;
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 16px;
   font-style: italic;
   color: #4b6059;
@@ -1898,7 +1877,7 @@ details > summary {
   stroke-width: 1;
 }
 .wheel-name {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-weight: 500;
   text-anchor: middle;
   fill: #24332f;
@@ -1963,14 +1942,14 @@ details > summary {
   height: auto;
 }
 .wheel-hub span {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.24em;
   color: var(--green);
   transform: translateX(0.12em);
 }
 .wheel-spin {
-  min-width: 240px;
+  min-width: min(240px, 100%);
   margin-top: 36px;
 }
 .wheel-spin[aria-disabled="true"] {
@@ -2021,7 +2000,7 @@ details > summary {
 }
 .spin-body h2 {
   margin: 6px 0 6px;
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 32px;
   line-height: 1.15;
   letter-spacing: -0.5px;
@@ -2239,7 +2218,7 @@ body[data-page="discover"] main {
   display: grid;
   gap: 2px;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--green);
 }
@@ -2422,7 +2401,7 @@ body:has(#whatsapp-panel:not(.hidden)) .bag-float {
   flex-basis: 100%;
 }
 .pay-amount strong {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: clamp(30px, 8.4vw, 44px);
   font-weight: 500;
   line-height: 1.15;
@@ -2761,7 +2740,7 @@ b {
   padding: 0 0 12px;
   border-bottom: 1px solid var(--border);
   text-align: left;
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: var(--type-panel);
   letter-spacing: -0.035em;
   color: var(--night);
@@ -2780,7 +2759,7 @@ b {
   color: var(--night);
 }
 .price-lists th > a {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 17px;
 }
 @media (max-width: 750px) {
@@ -2798,7 +2777,7 @@ b {
   gap: 2px;
 }
 .price-lists .card-price strong {
-  font-family: Lora, Georgia, serif;
+  font-family: Lora, "Lora fallback", Georgia, serif;
   font-size: 16px;
   font-weight: 500;
   color: var(--night);
@@ -3247,4 +3226,105 @@ html {
 }
 html.has-bag {
   scroll-padding-bottom: 160px;
+}
+
+/* Your Bag: the empty-bag note is written into the page so the page does not
+   jump when the bag is drawn; once the script knows there is something in the
+   bag (html.has-bag, set before the first frame) the note stays hidden. */
+html.has-bag #checkout-items > .empty {
+  display: none;
+}
+/* Card and eWallet: "NOT ACTIVE YET" sits at the right of its heading, clear
+   of the plus sign. */
+.card-availability > summary .tng-status {
+  margin-left: auto;
+  padding-left: 12px;
+  white-space: nowrap;
+}
+
+/* Blend Studio: the choices sit in even rows, never one left alone. Bases go
+   three across; the four notes go two by two (four across when there is
+   room); "No extra note" takes a whole row of its own. */
+#builder-fields {
+  container-type: inline-size;
+}
+#builder-fields .options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#builder-fields .options-base {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#builder-fields .options-side > :last-child {
+  grid-column: 1 / -1;
+}
+#builder-fields .option {
+  padding-inline: 10px;
+  text-align: center;
+}
+@container (min-width: 560px) {
+  #builder-fields .options-main,
+  #builder-fields .options-side {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (max-width: 265px) {
+  #builder-fields .options-main,
+  #builder-fields .options-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Small text links get a taller, invisible tap area without moving anything. */
+.link,
+.footer-policies a,
+.price-lists th > a {
+  position: relative;
+}
+.link::after,
+.footer-policies a::after,
+.price-lists th > a::after {
+  content: "";
+  position: absolute;
+  inset: -14px -4px;
+}
+p .link::after {
+  inset: -4px -2px;
+}
+
+/* Comfortable line lengths for long reading. */
+.policy p,
+.policy ul {
+  max-width: 35em;
+}
+main .grid + p.fine {
+  max-width: 36em;
+  margin-inline: auto;
+  text-align: center;
+}
+
+/* Short, wide screens (a phone on its side): the wheel fits on screen, and
+   the result card's photo is shorter. */
+.wheel {
+  width: min(100%, 480px, calc(100svh - 120px));
+}
+@media (max-height: 500px) {
+  .spin-dialog img {
+    height: clamp(110px, calc(100svh - 300px), 160px);
+  }
+}
+
+/* The narrowest phones: footer links one per row. */
+@media (max-width: 300px) {
+  .footer-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .footer-signature {
+    grid-row: auto;
+  }
+}
+/* FAQ questions: a taller tap area that keeps the same spacing. */
+#faq summary {
+  padding-block: 11px;
+  margin-block: -11px;
 }
