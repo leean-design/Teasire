@@ -9,8 +9,8 @@ A multi-page static website built with HTML, CSS and browser JavaScript, hosted 
 - `dist/enhancements.css`: accessibility, mobile and shopping improvements, and the page transitions. The shared heading sizes come from three variables near its end: `--type-title` (page titles), `--type-section` (section headings) and `--type-panel` (panel titles), each with a phone size. Headings that keep sizes of their own include Home's film title (`.film-hero h1`); a tea's name on its own page (`.product-details h1`), on its card (`.product h3`), in the bag (`.cart-item h3`) and on the Discovery card (`.spin-body h2`); the Policies page's section headings (`.policy h2`, 30px); and the card titles on Subscriptions and Pricing, which are plain `h3`s (20px).
 - `dist/transitions.js`: the page transitions. Click a tea card and its photo and name fly into the tea's page; going back flies them into the card again. Moving along the menu, the line under it glides to the new item and the page sweeps in from that side; leaving the phone menu, the page rises in. Each new page's opening lines arrive one after another. It runs in Chrome, Edge and Safari; other browsers change page normally.
 - `dist/*.html`: generated page documents, including individual tea pages. Each page's title and description (shown in search results and when its link is shared) are the `<title>` and `<meta name="description">` in its own file: edit them there, and the preparation script keeps them. The tea pages (`tea-*.html`) are the exception: theirs are rebuilt from the tea's `name`, `blend` and `description` in `dist/site.js`. `404.html` is the page shown for an address that doesn't exist.
-- `dist/assets/`: all photos, the magpie logo and its icons (`teasire-tab-icon.png` for browser tabs and `teasire-touch-icon.png` for phone home screens: the magpie on white, so it shows on dark backgrounds too), the two tea films (the pouring film at the top of the home page, and the osmanthus film and its still further down; both are silent), and DuitNow QR. Each tea photo in `assets/clean/` has smaller `-480` and `-800` copies that phones download instead of the full-size original.
-- `dist/assets/fonts/`: the site's two typefaces, Lora (with its italic) and Montserrat, as files of its own (both are free to use and share under the SIL Open Font License). `site.css` names them at its top. `lora.woff2`, `lora-italic.woff2` and `montserrat.woff2` hold the letters the site's own words use; the `-latin-ext` and `-vietnamese` files are fetched only when a visitor types a name with such letters (Łucja, Nguyễn). Other alphabets show in the device's own typeface. Nothing on the site is loaded from another company's servers.
+- `dist/assets/`: all photos, the magpie logo and its icons (`teasire-tab-icon.png` for browser tabs and `teasire-touch-icon.png` for phone home screens: the magpie on white, so it shows on dark backgrounds too), the two tea films (the pouring film at the top of the home page, and the osmanthus film and its still further down; both are silent), and DuitNow QR. Each tea photo in `assets/clean/` has smaller `-480` and `-800` copies, which browsers download instead of the full-size original wherever a smaller one is enough. The full-size originals are saved as WebP at quality 82 (method 6).
+- `dist/assets/fonts/`: the site's two typefaces, Lora (with its italic) and Montserrat, as files of its own (both are free to use and share under the SIL Open Font License). `site.css` names them at its top. `lora.woff2`, `lora-italic.woff2` and `montserrat.woff2` hold the letters the site's own words use; the `-latin-ext` and `-vietnamese` files are fetched only when a visitor types a name with such letters (Łucja, Nguyễn). Other alphabets show in the device's own typeface. Until the fonts arrive, the words show in Arial and Times New Roman sized to take the same space (`Montserrat fallback` and `Lora fallback` in `site.css`), so lines don't move when the site's fonts take over. Nothing on the site is loaded from another company's servers.
 - `dist/assets/share/`: the wide picture shown when a page's link is shared on WhatsApp or social media: one per tea, and `teasire.jpg` (three teas side by side) for every other page.
 - `dist/assets/ingredients/`: 400px close-ups of each Blend Studio ingredient, cut from the tea photos (each ingredient's `photo` in `dist/site.js`).
 - `dist/config/payments.json`: turns online payment (Billplz) on or off and holds the payments worker's address. See "Online payments (Billplz)" below.
@@ -55,7 +55,7 @@ Prices are in RM per pack of 10 teabags, in `dist/site.js`:
 
 - `price` on each tea in the `teas` list.
 - `customBlendPrice` for blends made in the Blend Studio.
-- `freeDeliveryFrom` (RM150) and `freeDeliveryLocations` (Peninsular Malaysia): orders of that amount and above, delivered there, get free delivery. The bag, the WhatsApp order and every page that mentions free delivery follow these two values.
+- `freeDeliveryFrom` (RM150) and `freeDeliveryLocations` (Peninsular Malaysia): orders of that amount and above, delivered there, get free delivery. The bag, the WhatsApp order and every page that mentions free delivery follow these two values. With delivery to one of those places chosen, the bag says how much more tea brings free delivery ("RM30.00 more for free delivery.").
 - `deliveryFees`: the delivery fee for each location. The bag adds it to the total and the Policies page lists it. The tea pages, the Pricing page, the FAQ and the bag also state the fees in words, built from this same list (`deliveryFeesText`), so a change here reaches every mention. The current fees (RM8 Peninsular Malaysia, RM15 Sabah, Sarawak and Labuan) are provisional until the courier's rates are confirmed.
 
 The payments worker charges from `config/prices.json`, which the preparation script writes from these values. After changing any of them, publish the site, then deploy the payments worker again (Actions → "Deploy payments worker"), so online payments charge the same total as the bag.
@@ -69,7 +69,7 @@ The payments worker charges from `config/prices.json`, which the preparation scr
 
 ### Online payments (Billplz)
 
-Customers can pay by FPX online banking, card or eWallet through [Billplz](https://www.billplz.com). DuitNow QR and WhatsApp keep working alongside it. Online payment stays hidden until `enabled` is `true` in `dist/config/payments.json`.
+Once it is switched on, customers can pay by FPX online banking, card or eWallet through [Billplz](https://www.billplz.com). DuitNow QR and WhatsApp keep working alongside it. Online payment stays hidden until `enabled` is `true` in `dist/config/payments.json`.
 
 How it works: the checkout page sends the bag and delivery details to the worker in `worker/`. The worker prices the order from `config/prices.json` (never from the browser), creates a Billplz bill with an order reference such as `TS-261105-K7QM`, and sends the customer to Billplz to pay. Billplz then tells the worker the bill is paid (the message is checked with the X Signature key) and brings the customer back to the checkout page, which shows the result, empties the bag and offers a WhatsApp message with the full order. Every order is kept in Cloudflare KV for about 13 months.
 
@@ -117,7 +117,7 @@ Testing tips: test payments only work from the published site (`https://leean-de
 
 ### Add a new tea
 
-1. Save its photo as `dist/assets/clean/09_Tea_Name.webp`, 1086 × 1448 pixels.
+1. Save its photo as `dist/assets/clean/11_Tea_Name.webp`, 1086 × 1448 pixels.
 2. Create the smaller copies and the picture for sharing (needs Python with Pillow: `pip install Pillow`):
 
    ```sh
@@ -152,15 +152,16 @@ At the top of the home page, tea pours over ice in a silent 10-second film (`dis
 - `teasire-pouring-poster.jpg`: the warm mid-pour photo, shown instead to visitors who prefer less motion or whose browser won't start films by itself (an iPhone in Low Power Mode).
 - `teasire-pouring-glow.jpg`: a tiny copy of the poster, blurred into the glow behind the film on computers.
 
-If you replace the film, remake the first still from it, and the glow from the poster (needs ffmpeg, and Python with Pillow):
+If you replace the film, save it small (silent, about 1.1 MB), then remake the first still from it, and the glow from the poster (needs ffmpeg, and Python with Pillow). Put the new film at `new-film.mp4` first:
 
 ```sh
+ffmpeg -i new-film.mp4 -c:v libx264 -preset veryslow -tune film -crf 24 -x264-params aq-mode=3 -pix_fmt yuv420p -movflags +faststart -an dist/assets/teasire-pouring-film.mp4
 ffmpeg -i dist/assets/teasire-pouring-film.mp4 -frames:v 1 first.png
 python -c "from PIL import Image; Image.open('first.png').convert('RGB').save('dist/assets/teasire-pouring-first.webp', 'WEBP', quality=80, method=6)"
 python -c "from PIL import Image; Image.open('dist/assets/teasire-pouring-poster.jpg').resize((72, 128)).save('dist/assets/teasire-pouring-glow.jpg', quality=72)"
 ```
 
-Then delete `first.png`. For a new poster, save a frame from the middle of the film as `teasire-pouring-poster.jpg` (720 × 1280) before the last command.
+Then delete `first.png` and `new-film.mp4`. Visitors who prefer less motion see the poster and don't download the film unless they tap it. For a new poster, save a frame from the middle of the film as `teasire-pouring-poster.jpg` (720 × 1280) before the last command.
 
 ### The osmanthus film
 
@@ -188,8 +189,8 @@ One-time setup: in the repository's **Settings → Pages**, set **Source** to **
 
 ## Payments and data
 
-Visitors send their order, with prices and a total, to Teasire on WhatsApp. Each prepared order starts with an order number such as `WA-261114-K7QM`, which the receipt message repeats; it is worked out from the order and the date in the visitor's browser, and nothing is stored. DuitNow payments are checked manually after the order is confirmed. Card checkout and automatic billing are not connected. The cart and saved blends are held in the visitor's browser, not a server database.
+Visitors send their order, with prices and a total, to Teasire on WhatsApp. Each prepared order starts with an order number such as `WA-261114-K7QM`, which the receipt message repeats; it is worked out from the order and the date in the visitor's browser, and nothing is stored. Customers pay by DuitNow QR when they order; we check each payment by hand before confirming the order. Card checkout and automatic billing are not connected. The cart and saved blends are held in the visitor's browser, not a server database.
 
 ## Audit improvements
 
-Improved mobile navigation and keyboard focus; larger readable text and tap targets; direct WhatsApp order drafts; saved recipe reuse; cross-tab cart synchronization; same-phone QR download; slideshow controls; initial page HTML and product metadata. Existing photographs and video are preserved.
+Improved mobile navigation and keyboard focus; larger readable text and tap targets; direct WhatsApp order drafts; saved blend reuse; cross-tab cart synchronization; same-phone QR download; initial page HTML and product metadata. Existing photographs and video are preserved.
