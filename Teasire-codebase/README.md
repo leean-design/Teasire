@@ -55,6 +55,7 @@ Prices are in RM per pack of 10 teabags, in `dist/site.js`:
 
 - `price` on each tea in the `teas` list.
 - `customBlendPrice` for blends made in the Blend Studio.
+- `maxQty` (500): the most teabags of one tea or blend the bag takes; past it, visitors are asked to message on WhatsApp. Prices in the bag show commas between thousands (RM1,250.00); in sentences, whole ringgit go without cents (RM20, RM8).
 - `freeDeliveryFrom` (RM150) and `freeDeliveryLocations` (Peninsular Malaysia): orders of that amount and above, delivered there, get free delivery. The bag, the WhatsApp order and every page that mentions free delivery follow these two values. With delivery to one of those places chosen, the bag says how much more tea brings free delivery ("RM30.00 more for free delivery.").
 - `deliveryFees`: the delivery fee for each location. The bag adds it to the total and the Policies page lists it. The tea pages, the Pricing page, the FAQ and the bag also state the fees in words, built from this same list (`deliveryFeesText`), so a change here reaches every mention. The current fees (RM8 Peninsular Malaysia, RM15 Sabah, Sarawak and Labuan) are provisional until the courier's rates are confirmed.
 
@@ -99,7 +100,7 @@ To see recent orders with names, addresses and payment status:
 curl -H "Authorization: Bearer YOUR_ADMIN_TOKEN" https://YOUR-WORKER.workers.dev/orders
 ```
 
-Paid bills also appear in the Billplz dashboard, with the order reference and delivery address on each one. If you move the site to another domain, update `SITE_URL` in `wrangler.toml` too. Once online payment is on, also update the FAQ's "Card checkout is not active yet" in `site.js` ("Can I pay by card?" in `about()`), and if you like, the tea pages' "Order on WhatsApp and pay by DuitNow QR." under "Delivery & payment" in `product()`.
+Paid bills also appear in the Billplz dashboard, with the order reference and delivery address on each one. If you move the site to another domain, update `SITE_URL` in `wrangler.toml` too. While online payment is off, the bag page doesn't show its "Online banking, card & eWallet" row, and the email box is optional; once it is on, the row appears by itself and an email is required (Billplz sends its receipt there). Once online payment is on, also update the FAQ's "Card checkout is not active yet" in `site.js` ("Can I pay by card?" in `about()`), and if you like, the tea pages' "Order on WhatsApp and pay by DuitNow QR." under "Delivery & payment" in `product()`.
 
 #### Order emails
 
@@ -134,7 +135,7 @@ The picture for sharing is a wide band cut from the photo, around the cup. If it
 
 ### The tea wheel (Discovery page)
 
-On the Discovery page (`discover.html`), visitors choose a mood and spin a wheel of the teas that suit it. Wherever the wheel stops, 10 teabags of that tea go straight into the bag, and a card pops up with the tea's photo and description, Undo, and a link to the bag. "Surprise me" spins all the teas.
+On the Discovery page (`discover.html`), visitors choose a mood and spin a wheel of the teas that suit it. Wherever the wheel stops, 10 teabags of that tea go straight into the bag, and a card pops up with the tea's photo and description, Undo, and a link to the bag. "Surprise me" spins all the teas. Names on the lower half of the wheel are turned the right way up, and once the wheel stops they turn again to read upright where they now sit.
 
 The moods are the `moods` list in `dist/site.js`: each has a `chip` (its button), a `name`, the `teas` on its wheel (by `id`) and the `line` shown under the buttons ("Rosy & expressive · 4 blends with rose"). A mood without `teas` holds every tea. The "Caffeine-free" mood is the exception to listing by `id`: it holds every tea marked `caffeine: false` with no tea leaves (`caffeineFree` in `dist/site.js`), and is left out while there are fewer than two (a wheel needs a choice). Each slice shows the tea's photo, with its name on a white ring round the edge. A wheel with fewer than six teas shows each tea more than once, so it still looks full. The first spin takes about 7 seconds to the card; spinning again takes about 4.
 
@@ -189,7 +190,9 @@ One-time setup: in the repository's **Settings → Pages**, set **Source** to **
 
 ## Payments and data
 
-Visitors send their order, with prices and a total, to Teasire on WhatsApp. Each prepared order starts with an order number such as `WA-261114-K7QM`, which the receipt message repeats; it is worked out from the order and the date in the visitor's browser, and nothing is stored. Customers pay by DuitNow QR when they order; we check each payment by hand before confirming the order. Card checkout and automatic billing are not connected. The cart and saved blends are held in the visitor's browser, not a server database.
+Visitors send their order, with prices and a total, to Teasire on WhatsApp. Each prepared order starts with "Teasire order" and an order number such as `WA-261114-K7QM`, which the receipt message repeats; Blend Studio blends are marked as custom blends in it. The order number is worked out from the order and the date in the visitor's browser, and nothing is stored. Customers pay by DuitNow QR when they order; we check each payment by hand before confirming the order. Card checkout and automatic billing are not connected. The cart and saved blends are held in the visitor's browser, not a server database. The phone number must have 9 to 15 digits; the email is optional while online payment is off.
+
+On phones, the round WhatsApp and bag buttons slip away below the screen while the page is scrolled down, and come back when it is scrolled up, at the foot of the page, or when the keyboard reaches them. Every page asks for the two main font files (`lora.woff2` and `montserrat.woff2`) straight away, so the text rarely changes typeface after it appears.
 
 ## Audit improvements
 

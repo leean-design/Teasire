@@ -3328,3 +3328,88 @@ main .grid + p.fine {
   padding-block: 11px;
   margin-block: -11px;
 }
+
+/* Phones: the round WhatsApp and bag buttons are a little smaller, and slip
+   away below the screen while the page is scrolled down, so they never sit
+   over a price, a quantity or a tea's name being read. Scrolling back up (or
+   reaching the foot of the page) brings them back (site.js). */
+@media (max-width: 750px) {
+  .whatsapp-float {
+    min-height: 50px;
+    padding: 12px;
+  }
+  .whatsapp-float svg {
+    width: 25px;
+    height: 25px;
+  }
+  .bag-float {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    width: 50px;
+    height: 50px;
+  }
+  .toast {
+    bottom: calc(146px + env(safe-area-inset-bottom));
+  }
+  .whatsapp-float,
+  .bag-float {
+    transition:
+      transform 0.45s var(--ease-out),
+      color 0.2s;
+  }
+  .floats-away .whatsapp-float,
+  .floats-away .bag-float {
+    transform: translateY(calc(100% + 100px));
+  }
+  .floats-away .toast {
+    bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 750px) and (prefers-reduced-motion: reduce) {
+  .whatsapp-float,
+  .bag-float {
+    transition: none;
+  }
+}
+
+/* Upright tablets: the bag page in one column, the bag first, so its totals
+   have room and nothing breaks onto two lines. */
+@media (min-width: 751px) and (max-width: 959px) {
+  .checkout-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .checkout-layout > aside {
+    position: static;
+    order: -1;
+    width: 100%;
+  }
+  /* Tea facts flush with the text above, so their labels stay on one line. */
+  .facts div {
+    padding-inline: 0;
+  }
+}
+
+/* Bigger words on buttons, choices and the price line. */
+.button,
+.add-button,
+.option {
+  font-size: 15px;
+}
+.price-tag {
+  margin: 4px 0 16px;
+}
+.price-tag span {
+  font-size: 14px;
+}
+
+/* Home on phones: "Malaysia · Small batches" stays clear over the bright rim
+   of the glass. */
+@media (max-width: 750px) {
+  .film-hero .eyebrow {
+    font-weight: 600;
+    text-shadow:
+      0 1px 3px rgba(6, 13, 12, 0.75),
+      0 1px 12px rgba(6, 13, 12, 0.6);
+  }
+}
