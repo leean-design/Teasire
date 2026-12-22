@@ -3,6 +3,8 @@ let businessPhone = "";
 let qrReady = false;
 // The payments worker's address, set once config/payments.json turns online payment on.
 let onlineApi = "";
+// True while online payment is only open to whoever is testing it (?testpay=1).
+let onlineTesting = false;
 const $ = (s) => document.querySelector(s);
 const page = document.body.dataset.page;
 const esc = (s) =>
@@ -265,6 +267,14 @@ const photoSizes = {
   large: "(max-width: 750px) 92vw, (max-width: 1100px) 45vw, 500px",
   thumb: "66px",
 };
+// "Osmanthus · Black Tea · Red Dates": what's in a tea, on screen. Each
+// ingredient keeps its words together, and each dot stays on the line of the
+// ingredient before it.
+const blendLine = (blend) =>
+  blend
+    .split(" · ")
+    .map((x) => x.replaceAll(" ", "\u00a0"))
+    .join("\u00a0· ");
 // "Daydreaming Jasmine (Green Tea, Jasmine)": the tea's name with what's in it.
 const teaAlt = (t) => `${t.name} (${t.blend.replaceAll(" · ", ", ")})`;
 const photoAttrs = (t, spot) =>
@@ -281,7 +291,10 @@ const formerNames = {
   "Osmanthus Black Tea Red Dates": "osmanthus-black-tea-red-dates",
 };
 // The bag saved in this browser (packs of 10 or more), with any tea under an
-// earlier name given its current one; null if it can't be read.
+// earlier name given its current one; null if it can't be read. A tea that is
+// no longer sold is left out (`teaGone` then has the bag page say so): it has
+// no price any more.
+let teaGone = false;
 function readBag() {
   try {
     const saved = JSON.parse(localStorage.getItem("teasire-bag") || "[]");
@@ -297,6 +310,17 @@ function readBag() {
         .map((i) => {
           const t = !i.recipe && teas.find((t) => t.id === formerNames[i.name]);
           return t ? { ...i, name: t.name } : i;
+        })
+        .filter((i) => {
+          const sold = i.recipe || teas.some((t) => t.name === i.name);
+          if (!sold) {
+            teaGone = true;
+            // For the bag page, if the bag is saved without it before then.
+            try {
+              sessionStorage.setItem("teasire-gone", "1");
+            } catch {}
+          }
+          return sold;
         });
   } catch {}
   return null;
@@ -424,8 +448,13 @@ function addItem(name, qty = 10, extra = {}, note = "Added") {
   const kept = saveBag();
   // The first tea in the bag: the round bag button rises into place above the
   // WhatsApp button rather than appearing all at once. Only for a tea added on
-  // this page: a page shown again by Back keeps its button still.
-  if (first && !reduced.matches)
+  // this page: a page shown again by Back keeps its button still, and while the
+  // round buttons are away below the screen it stays there with them.
+  if (
+    first &&
+    !reduced.matches &&
+    !document.documentElement.classList.contains("floats-away")
+  )
     document
       .querySelector(".bag-float")
       ?.animate(
@@ -617,14 +646,14 @@ function contactDetails(info) {
   return `<p id="policy-contact">${ways.length ? "Message us on " + ways.join(" or ") + "." : "Message us on WhatsApp using the button at the bottom of any page."}</p>${info.address ? `<p id="policy-address">Address: ${esc(info.address)}</p>` : ""}${info.name ? `<p class="fine" id="policy-business">${operatorLine(info)}.</p>` : ""}`;
 }
 function footer() {
-  return `<footer class="site-footer"${pageConfig ? " data-business" : ""}><div class="footer-top"><div>${brand()}<p class="footer-mood">A small pause.<br>A cup that feels like you.</p></div><nav class="footer-links" aria-label="Footer navigation">${signatureMenu("Signature Blend", true)}${navItems.map(([url, label]) => `<a href="${url}">${label}</a>`).join("")}</nav></div><div class="footer-legal"><p class="footer-business" id="business-details">${footerBusiness(pageBusiness)}</p><nav class="footer-policies" aria-label="Shop policies"><a href="policies.html#delivery">Delivery</a><a href="policies.html#returns">Returns</a><a href="policies.html#terms">Terms</a><a href="policies.html#privacy">Privacy</a><span id="social-links">${socialLinks(pageConfig)}</span></nav></div><div class="footer-bottom"><span>Thoughtfully blended. Personally yours.</span><span>© 2026 Teasire · Malaysia</span></div></footer><aside aria-label="Shortcuts">${bagLink(true)}<button class="whatsapp-float" id="whatsapp-toggle" aria-label="WhatsApp enquiries" aria-expanded="false" aria-controls="whatsapp-panel"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15.1 15.1 0 0 0 2.9 23.5L.8 31.2l7.9-2.1A15.1 15.1 0 1 0 16 .8Zm0 27.6a12.4 12.4 0 0 1-6.3-1.7l-.5-.3-4.7 1.2 1.3-4.6-.3-.5a12.5 12.5 0 1 1 10.5 5.9Zm6.9-9.3c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.8-1.1-1-1.8-2.2-2-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.2-.4.4-.6.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.8-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.2.8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 2.2-.9 2.5-1.8.3-.9.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg><span>WhatsApp</span></button></aside><section class="whatsapp-panel glass hidden" id="whatsapp-panel" aria-labelledby="whatsapp-title"><button class="plain whatsapp-close" id="whatsapp-close" aria-label="Close WhatsApp enquiries">✕</button><h3 id="whatsapp-title" aria-level="2">Let’s talk tea.</h3><p id="whatsapp-message">${pagePay.chatLine}</p><a id="whatsapp-link" class="button full${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.chatLink)}" data-phone="${pagePay.phone}"` : ""} target="_blank" rel="noopener noreferrer">Open WhatsApp ↗</a><a class="link" href="checkout.html">Prepare your order ↗</a></section><div class="toast" id="toast" role="status"></div>`;
+  return `<footer class="site-footer"${pageConfig ? " data-business" : ""}><div class="footer-top"><div>${brand()}<p class="footer-mood">A small pause.<br>A cup that feels like you.</p></div><nav class="footer-links" aria-label="Footer navigation">${signatureMenu("Signature Blend", true)}${navItems.map(([url, label]) => `<a href="${url}">${label}</a>`).join("")}</nav></div><div class="footer-legal"><p class="footer-business" id="business-details">${footerBusiness(pageBusiness)}</p><nav class="footer-policies" aria-label="Shop policies"><a href="policies.html#delivery">Delivery</a><a href="policies.html#returns">Returns</a><a href="policies.html#terms">Terms</a><a href="policies.html#privacy">Privacy</a><span id="social-links">${socialLinks(pageConfig)}</span></nav></div><div class="footer-bottom"><span>Thoughtfully blended. Personally yours.</span><span>© 2026 Teasire · Malaysia</span></div></footer><aside aria-label="Shortcuts">${bagLink(true)}<button class="whatsapp-float" id="whatsapp-toggle" aria-label="WhatsApp enquiries" aria-expanded="false" aria-controls="whatsapp-panel"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 .8A15.1 15.1 0 0 0 2.9 23.5L.8 31.2l7.9-2.1A15.1 15.1 0 1 0 16 .8Zm0 27.6a12.4 12.4 0 0 1-6.3-1.7l-.5-.3-4.7 1.2 1.3-4.6-.3-.5a12.5 12.5 0 1 1 10.5 5.9Zm6.9-9.3c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.8-1.1-1-1.8-2.2-2-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.2-.4.4-.6.1-.2.1-.5 0-.7-.1-.2-.8-2-1.1-2.8-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4s-1.2 1.2-1.2 2.8 1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.8 5.2.8.4 1.4.6 1.9.7.8.3 1.6.2 2.2.1.7-.1 2.2-.9 2.5-1.8.3-.9.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg><span>WhatsApp</span></button></aside><section class="whatsapp-panel glass hidden" id="whatsapp-panel" aria-labelledby="whatsapp-title"><button class="plain whatsapp-close" id="whatsapp-close" aria-label="Close WhatsApp enquiries">✕</button><h3 id="whatsapp-title" aria-level="2">Let’s talk tea.</h3><p id="whatsapp-message">${pagePay.chatLine}</p><a id="whatsapp-link" class="button full${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.chatLink)}" data-phone="${pagePay.phone}"` : ""} target="_blank" rel="noopener noreferrer">Open WhatsApp <span>↗</span></a><a class="link" href="checkout.html">Prepare your order ↗</a></section><div class="toast" id="toast" role="status"></div>`;
 }
 // A tea's card. On a series page the cards come straight after the page's
 // title, so there their names count as second-level headings (`level`), and
 // the first two photos load at once (`eager`): one of them is the largest
 // thing on a phone's first screen. Elsewhere the photos load as they come near.
 function card(t, { level, eager, four } = {}) {
-  return `<article class="product reveal"><a class="product-image" href="${productUrl(t.id)}"><img ${photoAttrs(t, four ? "four" : "card")} alt="${teaAlt(t)} with its botanical ingredients" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="1086" height="1448"></a><h3${level ? ` aria-level="${level}"` : ""}><a href="${productUrl(t.id)}">${t.name}</a></h3><p class="tea-blend">${t.blend}</p><p class="tea-notes">${t.notes}</p><div class="product-foot"><span class="card-price"><strong>${rm(t.price)}</strong><small>10 teabags</small></span><button class="add-button" data-add="${t.id}" aria-label="Add 10 ${t.name} teabags"><span aria-hidden="true">+</span> Add 10</button></div></article>`;
+  return `<article class="product reveal"><a class="product-image" href="${productUrl(t.id)}"><img ${photoAttrs(t, four ? "four" : "card")} alt="${teaAlt(t)} with its botanical ingredients" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="1086" height="1448"></a><h3${level ? ` aria-level="${level}"` : ""}><a href="${productUrl(t.id)}">${t.name}</a></h3><p class="tea-blend">${blendLine(t.blend)}</p><p class="tea-notes">${t.notes}</p><div class="product-foot"><span class="card-price"><strong>${rm(t.price)}</strong><small>10 teabags</small></span><button class="add-button" data-add="${t.id}" aria-label="Add 10 ${t.name} teabags"><span aria-hidden="true">+</span> Add 10</button></div></article>`;
 }
 function intro(kicker, title, copy) {
   return `<div class="page-intro"><span class="eyebrow">${kicker}</span><h1>${title}</h1><p>${copy}</p></div>`;
@@ -688,7 +717,7 @@ function product() {
         document.body.dataset.product),
   );
   if (!t)
-    return `<div class="page">${intro("THE TEASIRE COLLECTION", "Find your cup.", "This blend could not be found. Explore our tea collections to find your next little ritual.")}<a class="button" href="flower-tea.html">Explore Flower Tea ↗</a></div>`;
+    return `<div class="page">${intro("THE TEASIRE COLLECTION", "Find your cup.", "This blend could not be found. Explore our tea collections to find your next little ritual.")}<a class="button" href="flower-tea.html">Explore Flower Tea <span>↗</span></a></div>`;
   document.title = t.name + " (" + t.blend + ") — Teasire";
   // "Green tea and jasmine": what's in the tea, as the start of a sentence.
   const blendWords = listed(
@@ -696,7 +725,7 @@ function product() {
   );
   const brew = brewText(t),
     caffeine = caffeineText(t);
-  return `<div class="page"><a class="link" href="${t.series}-tea.html">← ${t.series === "flower" ? "Flower Tea" : "Fruit Tea"}</a><div class="product-layout"><div class="detail-image"><img ${photoAttrs(t, "large")} alt="${teaAlt(t)}" fetchpriority="high"></div><div class="product-details"><span class="eyebrow">${t.series.toUpperCase()} TEA SERIES · <span lang="zh-Hans">${t.zh}</span></span><h1>${t.name}</h1><p class="tea-blend">${t.blend}</p><p class="tea-notes">${t.notes}</p><p class="price-tag">${rm(t.price)} <span>per 10 teabags</span></p><p>${t.description}</p><div class="facts"><div>THE INGREDIENTS<br><br><strong>${t.ingredients.join(" + ")}</strong></div><div>YOUR DAILY RITUAL<br><br><strong>Individually packed teabags</strong></div></div><label class="field">Choose your quantity<select id="product-qty">${[10, 20, 30, 50, 100].map((n) => `<option value="${n}">${n} teabags · ${rm((t.price * n) / 10)}</option>`).join("")}</select></label><button class="button full" id="product-add" data-id="${t.id}">Add to your bag</button><p class="fine" style="margin-top:18px">Delivery per order: ${deliveryFeesText}. ${sentence(freeDeliveryText)}.</p><details open><summary>What’s in the blend?</summary><p>${blendWords}, blended and hand packed in small batches.${caffeine ? " " + caffeine : ""}</p></details>${brew ? `<details><summary>How to brew</summary><p>${wholeRanges(brew)}</p></details>` : ""}<details><summary>Make it your own</summary><p>Want to try your own mix? Explore the Blend Studio and create a personalised tea.</p><a class="link" href="blend-studio.html">Go to the Blend Studio ↗</a></details><details><summary>Delivery & payment</summary><p>We deliver anywhere in Malaysia, at the delivery fees above. Order on WhatsApp and pay by DuitNow QR.</p><a class="link" href="policies.html#delivery">Delivery & returns ↗</a></details></div></div></div><section class="section"><div class="page-top"><h2>A different note?</h2><a class="link" href="${t.series}-tea.html">Explore the collection ↗</a></div><div class="grid">${moreTeas(
+  return `<div class="page"><a class="link" href="${t.series}-tea.html">← ${t.series === "flower" ? "Flower Tea" : "Fruit Tea"}</a><div class="product-layout"><div class="detail-image"><img ${photoAttrs(t, "large")} alt="${teaAlt(t)}" fetchpriority="high"></div><div class="product-details"><span class="eyebrow">${t.series.toUpperCase()} TEA SERIES · <span lang="zh-Hans">${t.zh}</span></span><h1>${t.name}</h1><p class="tea-blend">${blendLine(t.blend)}</p><p class="tea-notes">${t.notes}</p><p class="price-tag">${rm(t.price)} <span>per 10 teabags</span></p><p>${t.description}</p><label class="field">Choose your quantity<select id="product-qty">${[10, 20, 30, 50, 100].map((n) => `<option value="${n}">${n} teabags · ${rm((t.price * n) / 10)}</option>`).join("")}</select></label><button class="button full" id="product-add" data-id="${t.id}">Add to your bag</button><p class="fine" style="margin-top:18px">Delivery per order: ${deliveryFeesText}. ${sentence(freeDeliveryText)}.</p><details open><summary>What’s in the blend?</summary><p>${blendWords}, blended and hand packed in small batches, in individually packed teabags.${caffeine ? " " + caffeine : ""}</p></details>${brew ? `<details><summary>How to brew</summary><p>${wholeRanges(brew)}</p></details>` : ""}<details><summary>Make it your own</summary><p>Want to try your own mix? Explore the Blend Studio and create a personalised tea.</p><a class="link" href="blend-studio.html">Go to the Blend Studio ↗</a></details><details><summary>Delivery & payment</summary><p>We deliver anywhere in Malaysia, at the delivery fees above. Order on WhatsApp and pay by DuitNow QR.</p><a class="link" href="policies.html#delivery">Delivery & returns ↗</a></details></div></div></div><section class="section"><div class="page-top"><h2>A different note?</h2><a class="link" href="${t.series}-tea.html">Explore the collection ↗</a></div><div class="grid">${moreTeas(
     t,
   )
     .map((x, i, all) => card(x, { four: all.length === 4 }))
@@ -840,7 +869,7 @@ function builder() {
       return `<span class="ribbon-part" style="--p:${part ? part.v : 0};--c:${part ? part.color : "transparent"}"><span class="ribbon-pour" data-pour></span></span>`;
     })
     .join("");
-  return `<div class="page">${intro("THE TEASIRE BLEND STUDIO", "Your tea.<br>Your story.", "Choose your botanicals, name your creation and make everyday moments feel more personal.")}<div class="builder-layout studio"><div class="builder-steps"><div class="panel glass" id="builder-fields">${studioChoices()}</div><div class="panel glass"><h3 aria-level="2">04 / Name your blend</h3><label class="field">Blend name<input id="blend-name" maxlength="50" placeholder="e.g. Sunday Garden"></label><label class="field">Quantity<select id="blend-qty">${[10, 20, 30, 50, 100].map((n) => `<option value="${n}">${n} teabags · ${rm((customBlendPrice * n) / 10)}</option>`).join("")}</select></label></div><aside class="panel glass builder-summary"><span class="eyebrow">YOUR BLEND</span><h2>Your creation.</h2><div id="blend-summary"></div><div class="notice">Custom blends are ${rm(customBlendPrice)} per 10 teabags. We review every recipe before packing.</div><button class="button full" id="blend-request">Add to your bag</button><button class="button secondary full" id="blend-save" style="margin-top:12px">Save this blend ♡</button><p class="fine" style="margin:18px 0 0">Saved blends stay in this browser.</p></aside><section class="panel glass saved-blends"><h3>Your saved blends</h3><div id="saved-blends"></div></section></div><div class="blend-preview"><span class="eyebrow">YOUR BLEND, LIVE</span><div class="blend-trio" aria-hidden="true">${trio}</div><div class="blend-label"><div class="label-top"><img src="assets/teasire-magpie-264.png" alt="" width="36" height="22"><span class="label-brand">TEASIRE</span><span class="label-kicker">BLENDED FOR YOU</span></div><p class="label-name placeholder" id="label-name">My Tea Blend</p><p class="label-recipe" id="label-recipe">${parts.map((x) => x.name).join(" · ")}</p><div class="label-ribbon" aria-hidden="true">${ribbon}</div><div class="label-foot"><span id="label-qty">${blend.qty} teabags</span><span>Custom blend</span></div></div></div></div></div>`;
+  return `<div class="page">${intro("THE TEASIRE BLEND STUDIO", "Your tea.<br>Your story.", "Choose your botanicals, name your creation and make everyday moments feel more personal.")}<div class="builder-layout studio"><div class="builder-steps"><div class="panel glass" id="builder-fields">${studioChoices()}</div><div class="panel glass"><h3 aria-level="2">04 / Name your blend</h3><label class="field">Blend name<input id="blend-name" maxlength="50" placeholder="e.g. Sunday Garden"></label><label class="field">Quantity<select id="blend-qty">${[10, 20, 30, 50, 100].map((n) => `<option value="${n}">${n} teabags · ${rm((customBlendPrice * n) / 10)}</option>`).join("")}</select></label></div><aside class="panel glass builder-summary"><span class="eyebrow">YOUR BLEND</span><h2>Your creation.</h2><div id="blend-summary"></div><div class="notice">Custom blends are ${rmWhole(customBlendPrice)} per 10 teabags. We review every recipe before packing.</div><button class="button full" id="blend-request">Add to your bag</button><button class="button secondary full" id="blend-save" style="margin-top:12px">Save this blend ♡</button><p class="fine" style="margin:18px 0 0">Saved blends stay in this browser.</p></aside><section class="panel glass saved-blends"><h3>Your saved blends</h3><div id="saved-blends"></div></section></div><div class="blend-preview"><span class="eyebrow">YOUR BLEND, LIVE</span><div class="blend-trio" aria-hidden="true">${trio}</div><div class="blend-label"><div class="label-top"><img src="assets/teasire-magpie-264.png" alt="" width="36" height="22"><span class="label-brand">TEASIRE</span><span class="label-kicker">BLENDED FOR YOU</span></div><p class="label-name placeholder" id="label-name">My Tea Blend</p><p class="label-recipe" id="label-recipe">${parts.map((x) => x.name).join(" · ")}</p><div class="label-ribbon" aria-hidden="true">${ribbon}</div><div class="label-foot"><span id="label-qty">${blend.qty} teabags</span><span>Custom blend</span></div></div></div></div></div>`;
 }
 // Update the live preview to match the current blend. Each ingredient's photo
 // is sized by its share; a new ingredient's photo dissolves in, and a slot that
@@ -1008,18 +1037,14 @@ function renderSummary() {
 }
 // Pricing: a short table for each series (its name is the table's caption).
 // Each row is a blend, which heads the row, and its price, set out as on the
-// tea cards: the price, with the pack size under it. Each ingredient keeps its
-// words together, and each dot stays on the line of the ingredient before it.
+// tea cards: the price, with the pack size under it.
 const priceTable = (series, list) =>
   `<table class="pricing-table"><caption>${series}</caption><tbody>${list
     .map(
       (t) =>
         `<tr><th scope="row"><a href="${t.href || productUrl(t.id)}">${t.name}</a>${
           t.blend
-            ? `<small class="tea-blend">${t.blend
-                .split(" · ")
-                .map((x) => x.replaceAll(" ", "\u00a0"))
-                .join("\u00a0· ")}</small>`
+            ? `<small class="tea-blend">${blendLine(t.blend)}</small>`
             : ""
         }</th><td><span class="card-price"><strong>${rm(t.price)}</strong><small>10 teabags</small></span></td></tr>`,
     )
@@ -1179,7 +1204,7 @@ function discover() {
     )
     .join(
       "",
-    )}</div><p class="mood-line" id="mood-line">${moodLine(moods[0])}</p><div class="wheel">${wheelDisc(moodTeas(moods[0]))}<svg class="wheel-pointer" viewBox="0 0 30 40" aria-hidden="true" focusable="false"><path d="M15 38 4 7.5Q3 3 7.5 3h15Q27 3 26 7.5Z"/></svg><span class="wheel-hub" aria-hidden="true"><img src="assets/teasire-magpie-264.png" alt="" width="264" height="161"><span>SPIN</span></span></div><button class="button wheel-spin" id="wheel-spin" type="button">Spin the wheel <span aria-hidden="true">↻</span></button><p class="fine">Each spin adds 10 teabags${prices.length === 1 ? " (" + rmWhole(prices[0]) + ")" : ""} of the tea it lands on to your bag. You can change or remove it in your bag.</p><p class="visually-hidden" id="wheel-status" role="status"></p></div><dialog class="spin-dialog" id="spin-dialog" aria-labelledby="spin-name"></dialog></div>`;
+    )}</div><p class="mood-line" id="mood-line" role="status">${moodLine(moods[0])}</p><div class="wheel">${wheelDisc(moodTeas(moods[0]))}<svg class="wheel-pointer" viewBox="0 0 30 40" aria-hidden="true" focusable="false"><path d="M15 38 4 7.5Q3 3 7.5 3h15Q27 3 26 7.5Z"/></svg><span class="wheel-hub" aria-hidden="true"><img src="assets/teasire-magpie-264.png" alt="" width="264" height="161"><span>SPIN</span></span></div><button class="button wheel-spin" id="wheel-spin" type="button">Spin the wheel <span aria-hidden="true">↻</span></button><p class="fine">Each spin adds 10 teabags${prices.length === 1 ? " (" + rmWhole(prices[0]) + ")" : ""} of the tea it lands on to your bag. You can change or remove it in your bag.</p><p class="visually-hidden" id="wheel-status" role="status"></p></div><dialog class="spin-dialog" id="spin-dialog" aria-labelledby="spin-name"></dialog></div>`;
 }
 function upcoming(kind) {
   const content = {
@@ -1250,11 +1275,11 @@ ${Object.entries(deliveryFees)
 <section class="policy" tabindex="-1" id="privacy"><h2>Privacy</h2>
 <ul>
 <li>When you send an order on WhatsApp, we receive what is in your message: your name, your email if you give it, delivery details, notes and WhatsApp number, and then the payment receipt you send after paying. We use them only to confirm, deliver and support your order.</li>
-<li class="online-only hidden">If you pay online, pressing Pay sends your order, name, email, phone number, delivery address and notes to our payment service, which runs on Cloudflare and keeps a record of the order. It passes your name, email, phone number, delivery address and a summary of your order to Billplz, our payment provider, to take your payment. This happens when you press Pay, even if you don’t finish paying. Card and bank details are entered only on Billplz’s page; we never see them.</li>
+<li class="online-only hidden">If you pay online, pressing Pay sends your order, name, email, phone number, delivery address and notes to our payment service, which runs on Cloudflare and keeps a record of the order. It passes your name, email, phone number, delivery address and a summary of your order to Billplz, our payment provider, to take your payment. This happens when you press Pay, even if you don’t finish paying. The payment service also checks your IP address, only to limit repeated tries. Card and bank details are entered only on Billplz’s page; we never see them.</li>
 <li class="email-only hidden">After an online payment, we email your order confirmation through Resend, an email delivery service, which handles your email address and the order and delivery details in that email.</li>
-<li>Your bag and saved blends are stored in your own browser, not with us. They reach us only when you send or pay for an order.<span class="online-only hidden"> When you start an online payment, a copy of your order message, including your delivery details, is also kept in your browser so we can show it after you pay. It is removed once your payment is confirmed, or the next time you visit after 24 hours.</span></li>
+<li>Your bag and saved blends are stored in your own browser, not with us. So is what you type under “Your details”, which stays in that browser tab until you close it. They reach us only when you send or pay for an order.<span class="online-only hidden"> When you start an online payment, a copy of your order message, including your delivery details, is also kept in your browser so we can show it after you pay. It is removed once your payment is confirmed, or the next time you visit after 24 hours.</span></li>
 <li>We share your details only as needed to complete your order: our courier receives your name, phone number and address<span class="online-only hidden">, and Cloudflare and Billplz receive the details described above</span>. We never sell your details.</li>
-<li>We keep order records for as long as needed for your order and our accounts. Orders sent on WhatsApp stay in our chat with you and aren’t deleted automatically.<span class="online-only hidden"> Online order records in our payment service are deleted automatically about 13 months after the order. Billplz keeps its own payment records under its privacy policy.</span></li>
+<li>We keep order records for as long as needed for your order and our accounts. Orders sent on WhatsApp stay in our chat with you and aren’t deleted automatically.<span class="online-only hidden"> Online order records in our payment service are deleted automatically about 13 months after the order, or after about 90 days if it was never paid. Billplz keeps its own payment records under its privacy policy.</span></li>
 <li>This site doesn’t use tracking or advertising cookies. It is hosted on GitHub Pages, so GitHub receives your IP address and browser details when pages load, as with any website. WhatsApp messages are covered by WhatsApp’s own privacy policy.</li>
 <li>To see, correct or delete your details, message us on WhatsApp.</li>
 </ul>
@@ -1285,7 +1310,7 @@ function subscriptions() {
     )}</div><p class="notice">Subscriptions do not currently accept payment or automatic billing. Final contents and pricing will be confirmed before launch.</p></div>`;
 }
 function about() {
-  return `<div class="page">${intro("OUR STORY", "More than tea.<br>A little ritual.", "Teasire is a place to explore botanical tea your way. Choose your favourite notes, create a blend and make everyday moments feel more personal.")}<div class="split"><img ${photoAttrs(teas[0], "large")} alt="A cup of jasmine green tea surrounded by flowers" fetchpriority="high"><div><h2>Your tea.<br>Your story.</h2><p>Natural botanicals. Custom blends made for you. Small batches, hand packed.</p><p>From a ready-to-love recipe to a blend of your own, we keep the ritual simple. You choose. We blend and pack. You take a moment.</p><a class="button" href="blend-studio.html">Start blending ↗</a></div></div><section class="faq" id="faq"><div class="faq-head"><span class="eyebrow">A FEW THINGS TO KNOW</span><h2>Before your first sip.</h2></div><div class="faq-list">${[
+  return `<div class="page">${intro("OUR STORY", "More than tea.<br>A little ritual.", "Teasire is a place to explore botanical tea your way. Choose your favourite notes, create a blend and make everyday moments feel more personal.")}<div class="split"><img ${photoAttrs(teas[0], "large")} alt="A cup of jasmine green tea surrounded by flowers" fetchpriority="high"><div><h2>Your tea.<br>Your story.</h2><p>Natural botanicals. Custom blends made for you. Small batches, hand packed.</p><p>From a ready-to-love recipe to a blend of your own, we keep the ritual simple. You choose. We blend and pack. You take a moment.</p><a class="button" href="blend-studio.html">Start blending <span>↗</span></a></div></div><section class="faq" id="faq"><div class="faq-head"><span class="eyebrow">A FEW THINGS TO KNOW</span><h2>Before your first sip.</h2></div><div class="faq-list">${[
     [
       "How does custom blending work?",
       "Choose a tea base, a main botanical note and a finishing note, then give your blend a name. We review the final recipe and ingredient availability before packing.",
@@ -1304,11 +1329,7 @@ function about() {
     ],
     [
       "Can I pay by card?",
-      "Card checkout is not active yet. Send your order on WhatsApp from your bag, then pay the total by DuitNow QR and send us the receipt.",
-    ],
-    [
-      "Are subscriptions available?",
-      "Subscription concepts are being prepared. Automatic renewals and billing are not active.",
+      "Not at the moment. Send your order on WhatsApp from your bag, then pay the total by DuitNow QR and send us the receipt.",
     ],
   ]
     .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
@@ -1318,15 +1339,15 @@ function about() {
 // doesn't move when the script draws the bag; hidden from the first frame for
 // visitors who have teas in their bag (html.has-bag, set by transitions.js).
 const emptyBag =
-  '<div class="empty"><p>Your bag is waiting for a little ritual.</p><a class="button" href="flower-tea.html">Explore teas ↗</a></div>';
+  '<div class="empty"><p>Your bag is waiting for a little ritual.</p><a class="button" href="flower-tea.html">Explore teas <span>↗</span></a></div>';
 function checkout() {
   return `<div class="page">${intro("YOUR BAG", "Make it yours.", "Review your tea selection, send your order on WhatsApp and pay by DuitNow QR. We’ll confirm once we’ve checked your payment.")}<div id="payment-result" class="notice hidden" role="status" tabindex="-1"></div><div class="checkout-layout"><div class="panel glass"><h2 style="font-size:25px">Your details</h2><form id="order-form"><div class="row"><label class="field">Full name *<input id="customer-name" autocomplete="name" maxlength="100" required></label><label class="field">Email address <span id="email-mark">(optional)</span><input id="customer-email" autocomplete="email" type="email" maxlength="150"></label></div><div class="row"><label class="field">Phone (WhatsApp) *<input id="customer-phone" autocomplete="tel" type="tel" inputmode="tel" maxlength="20" minlength="9" placeholder="012-345 6789" required></label><label class="field">Delivery location *<select id="customer-delivery" required><option value="">Select a location</option>${Object.keys(
     deliveryFees,
   )
-    .map((zone) => `<option>${zone}</option>`)
+    .map((zone) => `<option value="${zone}">${zone}</option>`)
     .join(
       "",
-    )}</select></label></div><label class="field">Delivery address *<textarea id="customer-address" autocomplete="street-address" maxlength="300" rows="3" required></textarea></label><label class="field">Anything you’d like us to know?<textarea id="customer-notes" maxlength="1000" rows="3" placeholder="Taste preferences or gifting requests…"></textarea></label><p class="fine">Your details stay on this page until you choose to <span class="online-only hidden">pay online, </span>open WhatsApp or copy your order.</p><p class="order-total" id="order-total"></p><button class="button" id="prepare" type="submit" disabled>Prepare your order</button></form><section class="pay-card" id="pay-card" aria-labelledby="pay-title"><h3 id="pay-title" aria-level="2">How to pay</h3><p class="fine online-only hidden">Pay online by FPX online banking, card or eWallet in one step. Or pay by DuitNow QR:</p><div id="order-review" class="pay-summary hidden" tabindex="-1"><p class="pay-ref"><span class="eyebrow">YOUR ORDER</span><strong id="order-ref"></strong></p><div class="pay-amount"><span class="eyebrow">AMOUNT TO PAY</span><strong id="pay-amount"></strong><button class="button secondary" id="copy-amount" type="button" aria-label="Copy amount">Copy<span> amount</span></button></div><p class="fine">This is a draft. No order has been sent and no payment has been taken.</p><p class="fine" id="next-step"></p><button class="button full hidden" id="pay-online" type="button">Pay online ↗</button><p id="pay-status" role="status" class="fine"></p></div><ol class="order-steps"><li><p>Send your order on WhatsApp. Your total already includes delivery.</p><div class="step-tools"><div class="request-actions"><a id="send-request" class="button hidden" target="_blank" rel="noopener noreferrer">Send my order on WhatsApp ↗</a><button class="button secondary" id="copy-request" type="button">Copy order</button></div><p id="copy-status" role="status" class="fine"></p><details class="order-message"><summary>See the message</summary><label class="field">Your order, as it will be sent<textarea id="request-text" readonly rows="10"></textarea></label></details></div></li><li><p>Pay <span id="step-amount">the total</span> with the DuitNow QR below, using Touch ’n Go or any banking app.</p><details class="tng-payment"><summary><span class="tng-payment-name"><span class="tng-mark" aria-hidden="true">TNG</span><span>Touch ’n Go / DuitNow QR</span></span><span class="tng-status" id="tng-status">${pagePay.status}</span></summary><div class="tng-content"><p class="fine" id="tng-description">${pagePay.note}</p><div id="tng-ready"${pagePay.ready ? "" : ' class="hidden"'}><p id="tng-merchant" class="fine">${esc(pagePay.recipient)}</p><img id="tng-qr"${pagePay.qr ? ` src="${esc(pagePay.qr)}"` : ' class="hidden"'} alt="${esc(pagePay.qrAlt)}" width="827" height="1280" loading="lazy"><a id="tng-download" class="button secondary full${pagePay.qr ? "" : " hidden"}"${pagePay.qr ? ` href="${esc(pagePay.qr)}"` : ""} download="Teasire-DuitNow-QR.png">Save QR image ↓</a><a id="tng-open" class="button full${pagePay.link ? "" : " hidden"}"${pagePay.link ? ` href="${esc(pagePay.link)}"` : ""} target="_blank" rel="noopener noreferrer">Open payment link ↗</a><p class="fine">Use your banking or eWallet app to scan the QR. Paying on this phone? Save the QR (on iPhone, press and hold it and choose Save to Photos), then open it from your app’s scanner. Pay the exact total from your order and check the recipient name before confirming.</p><p class="fine">Payments are checked manually. Preparing an order or viewing this QR does not confirm payment.</p></div></div></details></li><li><p>Send your receipt in the same WhatsApp chat. We’ll confirm and pack your order.</p><div class="step-tools"><a id="tng-receipt" class="link${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.receiptLink)}"` : ""} target="_blank" rel="noopener noreferrer">Share your receipt on WhatsApp ↗</a></div></li></ol><p class="fine what-next"><strong>What happens next.</strong> We confirm on WhatsApp once we’ve checked your payment. ${wholeRanges(packingText)} ${wholeRanges(courierText)} We send your tracking number on WhatsApp.</p><details class="card-availability online-only hidden"><summary><span>Online banking, card & eWallet</span><span class="tng-status" id="online-status">NOT ACTIVE YET</span></summary><div class="payment-option"><span>FPX · Credit / debit card · eWallet</span></div><p class="fine" id="online-description">Online payment is being set up. Please pay by DuitNow QR for now.</p><p class="fine">Online payments are made on Billplz’s secure page. No card or bank details are entered on this site.</p></details></section></div><aside class="panel glass"><span class="eyebrow">IN YOUR BAG</span><h3 aria-level="2" id="bag-title" tabindex="-1">Your tea selection</h3><div id="checkout-items">${emptyBag}</div><p class="visually-hidden" id="bag-status" role="status"></p><div id="checkout-totals"></div></aside></div></div>`;
+    )}</select></label></div><label class="field">Delivery address *<textarea id="customer-address" autocomplete="street-address" maxlength="300" rows="3" placeholder="House or unit number, street, postcode and town" required></textarea></label><label class="field">Anything you’d like us to know?<textarea id="customer-notes" maxlength="1000" rows="3" placeholder="Taste preferences or gifting requests…"></textarea></label><p class="fine">Your details stay in this browser tab until you close it. They leave it only when you choose to <span class="online-only hidden">pay online, </span>open WhatsApp or copy your order.</p><p class="order-total" id="order-total"></p><button class="button" id="prepare" type="submit" disabled>Prepare your order</button></form><section class="pay-card" id="pay-card" aria-labelledby="pay-title"><h3 id="pay-title" aria-level="2">How to pay</h3><p class="fine" id="order-changed" role="status"></p><p class="fine online-only hidden">Pay online by FPX online banking, card or eWallet in one step. Or pay by DuitNow QR:</p><div id="order-review" class="pay-summary hidden" role="group" aria-label="Your order" tabindex="-1"><p class="pay-ref"><span class="eyebrow">YOUR ORDER</span><strong id="order-ref"></strong></p><div class="pay-amount"><span class="eyebrow">AMOUNT TO PAY</span><strong id="pay-amount"></strong><button class="button secondary" id="copy-amount" type="button" aria-label="Copy amount">Copy<span> amount</span></button></div><p class="fine">Includes delivery. We receive your order once you press send in WhatsApp<span class="online-only hidden"> or pay online</span>.</p><p class="fine" id="next-step"></p><button class="button full hidden" id="pay-online" type="button">Pay online ↗</button><p id="pay-status" role="status" class="fine"></p></div><ol class="order-steps"><li><p>Send your order on WhatsApp.</p><div class="step-tools"><div class="request-actions"><a id="send-request" class="button hidden" target="_blank" rel="noopener noreferrer">Send my order on WhatsApp ↗</a><button class="button secondary" id="copy-request" type="button">Copy order</button></div><p id="copy-status" role="status" class="fine"></p><details class="order-message"><summary>See the message</summary><label class="field">Your order, as it will be sent<textarea id="request-text" readonly rows="10"></textarea></label></details></div></li><li><p>Pay <span id="step-amount">the total</span> with the DuitNow QR below, using Touch ’n Go or any banking app.</p><details class="tng-payment"><summary><span class="tng-payment-name"><span class="tng-mark" aria-hidden="true">TNG</span><span>Touch ’n Go / DuitNow QR</span></span><span class="tng-status" id="tng-status">${pagePay.status}</span></summary><div class="tng-content"><p class="fine" id="tng-description">${pagePay.note}</p><div id="tng-ready"${pagePay.ready ? "" : ' class="hidden"'}><p id="tng-merchant" class="fine">${esc(pagePay.recipient)}</p><img id="tng-qr"${pagePay.qr ? ` src="${esc(pagePay.qr)}"` : ' class="hidden"'} alt="${esc(pagePay.qrAlt)}" width="827" height="1280" loading="lazy"><a id="tng-download" class="button secondary full${pagePay.qr ? "" : " hidden"}"${pagePay.qr ? ` href="${esc(pagePay.qr)}"` : ""} download="Teasire-DuitNow-QR.png">Save QR image ↓</a><a id="tng-open" class="button full${pagePay.link ? "" : " hidden"}"${pagePay.link ? ` href="${esc(pagePay.link)}"` : ""} target="_blank" rel="noopener noreferrer">Open payment link ↗</a><p class="fine">Use your banking or eWallet app to scan the QR. Paying on this phone? Save the QR (on iPhone, press and hold it and choose Save to Photos), then open it from your app’s scanner. Pay the exact total from your order and check the recipient name before confirming.</p><p class="fine">Payments are checked manually. Preparing an order or viewing this QR does not confirm payment.</p></div></div></details></li><li><p>Send your receipt in the same WhatsApp chat. We’ll confirm and pack your order.</p><div class="step-tools"><a id="tng-receipt" class="link${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.receiptLink)}"` : ""} target="_blank" rel="noopener noreferrer">Share your receipt on WhatsApp ↗</a></div></li></ol><p class="fine what-next"><strong>What happens next.</strong> We confirm on WhatsApp once we’ve checked your payment. ${wholeRanges(packingText)} ${wholeRanges(courierText)} We send your tracking number on WhatsApp.</p><details class="card-availability online-only hidden"><summary><span>Online banking, card & eWallet</span><span class="tng-status" id="online-status">NOT ACTIVE YET</span></summary><div class="payment-option"><span>FPX · Credit / debit card · eWallet</span></div><p class="fine" id="online-description">Online payment is being set up. Please pay by DuitNow QR for now.</p><p class="fine">Online payments are made on Billplz’s secure page. No card or bank details are entered on this site.</p></details></section></div><aside class="panel glass"><span class="eyebrow">IN YOUR BAG</span><h3 aria-level="2" id="bag-title" tabindex="-1">Your tea selection</h3><div id="checkout-items">${emptyBag}</div><p class="visually-hidden" id="bag-status" role="status"></p><div id="checkout-totals"></div></aside></div></div>`;
 }
 // Tea total, delivery for the chosen location (see deliveryFor) and the total to pay.
 // delivery and total are null until a location is chosen.
@@ -1365,33 +1386,38 @@ function bagStatus(text) {
 }
 function renderCart() {
   const items = $("#checkout-items");
-  items.innerHTML = bag.length
-    ? bag
-        .map((i, index) => {
-          const t = teas.find((t) => t.name === i.name);
-          // A blend from the Blend Studio ("Name — Green tea 70%, ..."): its
-          // name, then its recipe where a signature tea lists what's in it,
-          // beside a photo of its main botanical. Each share and each dot stay
-          // on the line of the word before them.
-          const cut = t ? -1 : i.name.lastIndexOf(" — "),
-            title = cut > 0 ? i.name.slice(0, cut) : i.name,
-            recipe =
-              cut > 0
-                ? i.name
-                    .slice(cut + 3)
-                    .replace(/ (\d+%)/g, "\u00a0$1")
-                    .replaceAll(", ", "\u00a0· ")
-                : "",
-            noteId = Object.keys((!t && i.recipe) || {}).find((id) =>
-              ingredients.some((x) => x.id === id && !x.base),
-            ),
-            note = ingredients.find((x) => x.id === noteId);
-          return `<article class="cart-item">${t ? `<img ${photoAttrs(t, "thumb")} alt="${esc(i.name)}">` : note ? `<img src="${note.photo}" alt="" width="400" height="400">` : '<div class="cart-placeholder">✳</div>'}<div><h3>${esc(title)}</h3>${t ? `<p class="tea-blend">${t.blend}</p>` : recipe ? `<p class="tea-blend">${esc(recipe)}</p>` : ""}<p>${i.qty} individually packed teabags</p><p>${rm(itemPrice(i))}</p><div class="cart-actions"><button data-qty="${index}" data-delta="-10" aria-label="Reduce ${esc(i.name)} quantity" ${i.qty <= 10 ? "disabled" : ""}>−</button><span>${i.qty}</span><button data-qty="${index}" data-delta="10" aria-label="Increase ${esc(i.name)} quantity">+</button><button class="cart-remove" data-remove="${index}" aria-label="Remove ${esc(i.name)}">Remove</button></div></div></article>`;
-        })
-        .join("")
-    : saveBag()
-      ? emptyBag
-      : `<div class="empty"><p>${bagNotKept}</p></div>`;
+  const goneNote = teaGone
+    ? '<p class="fine">A tea in your bag is no longer available, so we’ve taken it out.</p>'
+    : "";
+  items.innerHTML =
+    goneNote +
+    (bag.length
+      ? bag
+          .map((i, index) => {
+            const t = teas.find((t) => t.name === i.name);
+            // A blend from the Blend Studio ("Name — Green tea 70%, ..."): its
+            // name, then its recipe where a signature tea lists what's in it,
+            // beside a photo of its main botanical. Each share and each dot stay
+            // on the line of the word before them.
+            const cut = t ? -1 : i.name.lastIndexOf(" — "),
+              title = cut > 0 ? i.name.slice(0, cut) : i.name,
+              recipe =
+                cut > 0
+                  ? i.name
+                      .slice(cut + 3)
+                      .replace(/ (\d+%)/g, "\u00a0$1")
+                      .replaceAll(", ", "\u00a0· ")
+                  : "",
+              noteId = Object.keys((!t && i.recipe) || {}).find((id) =>
+                ingredients.some((x) => x.id === id && !x.base),
+              ),
+              note = ingredients.find((x) => x.id === noteId);
+            return `<article class="cart-item">${t ? `<img ${photoAttrs(t, "thumb")} alt="${esc(i.name)}">` : note ? `<img src="${note.photo}" alt="" width="400" height="400">` : '<div class="cart-placeholder">✳</div>'}<div><h3>${esc(title)}</h3>${t ? `<p class="tea-blend">${blendLine(t.blend)}</p>` : recipe ? `<p class="tea-blend">${esc(recipe)}</p>` : ""}<p>${i.qty} individually packed teabags</p><p>${rm(itemPrice(i))}</p><div class="cart-actions"><button data-qty="${index}" data-delta="-10" aria-label="Reduce ${esc(i.name)} quantity" ${i.qty <= 10 ? "disabled" : ""}>−</button><span>${i.qty}</span><button data-qty="${index}" data-delta="10" aria-label="Increase ${esc(i.name)} quantity">+</button><button class="cart-remove" data-remove="${index}" aria-label="Remove ${esc(i.name)}">Remove</button></div></div></article>`;
+          })
+          .join("")
+      : saveBag()
+        ? emptyBag
+        : `<div class="empty"><p>${bagNotKept}</p></div>`);
   renderTotals();
   $("#prepare").disabled = !bag.length;
   items.querySelectorAll("[data-qty]").forEach(
@@ -1410,7 +1436,7 @@ function renderCart() {
         bag[i].qty = qty;
         if (!saveBag()) toast(bagNotKept);
         renderCart();
-        invalidateOrder();
+        withdrawFromBag();
         // The pressed button was drawn again: keep the keyboard on it (on +
         // when − can't go lower), and say the new quantity.
         (
@@ -1428,7 +1454,7 @@ function renderCart() {
           [gone] = bag.splice(i, 1);
         if (!saveBag()) toast(bagNotKept);
         renderCart();
-        invalidateOrder();
+        withdrawFromBag();
         // Keep the keyboard in the bag: on the next tea's Remove, else the
         // one before, else the bag's heading.
         const removes = items.querySelectorAll("[data-remove]");
@@ -1584,18 +1610,35 @@ if (page === "builder") {
     blend.qty = Number(e.target.value);
     renderSummary();
   };
+  // Coming back to the page, the browser may fill in the name and quantity by
+  // itself: the blend must follow what the boxes show.
+  addEventListener("pageshow", () => {
+    blend.name = $("#blend-name").value;
+    blend.qty = Number($("#blend-qty").value);
+    renderSummary();
+  });
   $("#blend-save").onclick = () => {
     const c = calculate();
     if (c.errors.length) return;
     try {
       // Saved blends that can't be read are replaced, not left to block saving.
-      const saved = savedBlends();
-      saved.push({
-        name: blendName(),
-        qty: blend.qty,
-        recipe: c.p,
-        selection: { base: blend.base, main: blend.main, side: blend.side },
-      });
+      const saved = savedBlends(),
+        // The same name and recipe saved again only updates its quantity.
+        same = saved.find(
+          (i) =>
+            i.name === blendName() &&
+            Object.keys({ ...i.recipe, ...c.p }).every(
+              (id) => (i.recipe[id] || 0) === (c.p[id] || 0),
+            ),
+        );
+      if (same) same.qty = blend.qty;
+      else
+        saved.push({
+          name: blendName(),
+          qty: blend.qty,
+          recipe: c.p,
+          selection: { base: blend.base, main: blend.main, side: blend.side },
+        });
       localStorage.setItem("teasire_saved", JSON.stringify(saved));
       renderSavedBlends();
       toast("Blend saved. Find it under Your saved blends.");
@@ -1771,13 +1814,19 @@ if (page === "discover") {
         : chosen.kept
           ? "10 teabags are in your bag."
           : bagNotKept);
-    setSpinning(false);
-    // Let the stop be seen, then introduce the tea.
-    setTimeout(showChosen, reduced.matches ? 0 : again ? 450 : 700);
+    // Let the stop be seen, then introduce the tea. The wheel stays locked until
+    // then, so an impatient second tap doesn't spin again and add another tea.
+    setTimeout(
+      () => {
+        setSpinning(false);
+        showChosen();
+      },
+      reduced.matches ? 0 : again ? 450 : 700,
+    );
   }
   function showChosen() {
     const { t } = chosen;
-    dialog.innerHTML = `<button class="plain spin-close" type="button" id="spin-close" aria-label="Close">✕</button><img ${photoAttrs(t, "large")} alt="${teaAlt(t)}" width="1086" height="1448"><div class="spin-body"><span class="eyebrow">THE WHEEL CHOSE</span><h2 id="spin-name" tabindex="-1" autofocus>${t.name}</h2><p class="tea-blend">${t.blend}</p><p class="tea-notes">${t.notes}</p><p class="spin-intro">${t.description}</p><p class="spin-bag"><span id="spin-bag-text" role="status"></span><button class="plain spin-undo" type="button" id="spin-undo"></button></p><div class="spin-actions"><a class="button" href="checkout.html">Go to your bag <span>↗</span></a><button class="button secondary" type="button" id="spin-again">${spinLabel("Spin again")}</button></div><a class="link" href="${productUrl(t.id)}">More about ${t.name} ↗</a></div>`;
+    dialog.innerHTML = `<button class="plain spin-close" type="button" id="spin-close" aria-label="Close">✕</button><img ${photoAttrs(t, "large")} alt="${teaAlt(t)}" width="1086" height="1448"><div class="spin-body"><span class="eyebrow">THE WHEEL CHOSE</span><h2 id="spin-name" tabindex="-1" autofocus>${t.name}</h2><p class="tea-blend">${blendLine(t.blend)}</p><p class="tea-notes">${t.notes}</p><p class="spin-intro">${t.description}</p><p class="spin-bag"><span id="spin-bag-text" role="status"></span><button class="plain spin-undo" type="button" id="spin-undo"></button></p><div class="spin-actions"><a class="button" href="checkout.html">Go to your bag <span>↗</span></a><button class="button secondary" type="button" id="spin-again">${spinLabel("Spin again")}</button></div><a class="link" href="${productUrl(t.id)}">More about ${t.name} ↗</a></div>`;
     showInBag();
     $("#spin-close").onclick = closeCard;
     $("#spin-undo").onclick = () => {
@@ -1847,7 +1896,7 @@ if (page === "discover") {
       : !chosen.kept
         ? bagNotKept
         : chosen.inBag
-          ? `✓ Added to your bag · 10 teabags · ${rm(chosen.t.price)}`
+          ? "✓ 10 teabags added"
           : "Taken out of your bag.";
     $("#spin-undo").textContent = chosen.inBag ? "Undo" : "Add it back";
     $("#spin-undo").hidden = !chosen.kept || chosen.full;
@@ -1901,11 +1950,43 @@ if (page === "discover") {
   spinButton.onclick = spin;
   wheel.addEventListener("click", spin);
 }
+// What the customer has typed under "Your details" is kept in this browser tab
+// (sessionStorage) until it closes, so going to add another tea doesn't lose it
+// (the privacy notice says so).
+const detailBoxes = ["name", "email", "phone", "delivery", "address", "notes"];
+function keepDetails() {
+  try {
+    sessionStorage.setItem(
+      "teasire-details",
+      JSON.stringify(
+        Object.fromEntries(
+          detailBoxes.map((id) => [id, $("#customer-" + id).value]),
+        ),
+      ),
+    );
+  } catch {}
+}
+function fillDetails() {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem("teasire-details")) || {};
+    for (const id of detailBoxes) {
+      const box = $("#customer-" + id);
+      if (!box.value && typeof kept[id] === "string") box.value = kept[id];
+    }
+  } catch {}
+}
 if (page === "checkout") {
   // A copy of the bag page saved before the pay card existed (one a browser
   // kept across an update of the site) is drawn again from this script, so the
   // page and the script match.
   if (!$("#pay-card")) $("#main-content").innerHTML = checkout();
+  fillDetails();
+  // The note about a tea no longer sold shows on this visit only.
+  try {
+    if (sessionStorage.getItem("teasire-gone")) teaGone = true;
+    sessionStorage.removeItem("teasire-gone");
+  } catch {}
+  if (teaGone) saveBag();
   renderCart();
   $("#customer-delivery").addEventListener("change", renderTotals);
   // Coming back to the page, the browser may fill the form in again by
@@ -1921,8 +2002,12 @@ if (page === "checkout") {
     });
     chooser.focus({ preventScroll: true });
   });
-  $("#order-form").addEventListener("input", invalidateOrder);
-  $("#order-form").addEventListener("change", invalidateOrder);
+  ["input", "change"].forEach((type) =>
+    $("#order-form").addEventListener(type, () => {
+      invalidateOrder();
+      keepDetails();
+    }),
+  );
   // The QR waits inside its closed card. Fetch it once the customer starts on
   // their details, so it is there even if the signal drops by the time they
   // pay; and if it failed to arrive, fetch it again when the connection is back.
@@ -1939,6 +2024,10 @@ if (page === "checkout") {
   });
   $("#order-form").onsubmit = (e) => {
     e.preventDefault();
+    // Leave the box being typed in first, so its last "change" can't withdraw
+    // the order prepared below.
+    document.activeElement?.blur?.();
+    $("#order-changed").textContent = "";
     if (!bag.length) return;
     // A box holding only spaces or empty lines passes the browser's own check:
     // empty it, so the browser points to it and asks for it to be filled in.
@@ -1950,38 +2039,46 @@ if (page === "checkout") {
       blank.reportValidity();
       return;
     }
-    // A WhatsApp number: 9 to 15 digits, with spaces, dashes, brackets or a
-    // leading + allowed between them.
-    const phoneBox = $("#customer-phone"),
-      digits = phoneBox.value.replace(/\D/g, "").length;
-    if (
-      !/^\+?[\d\s()-]+$/.test(phoneBox.value.trim()) ||
-      digits < 9 ||
-      digits > 15
-    ) {
-      phoneBox.setCustomValidity(
-        "Please enter a phone number we can reach on WhatsApp, such as 012-345 6789.",
-      );
-      phoneBox.reportValidity();
-      phoneBox.addEventListener("input", () => phoneBox.setCustomValidity(""), {
+    // Points to a box and says what it needs, until it is typed in again.
+    const ask = (box, message) => {
+      box.setCustomValidity(message);
+      box.reportValidity();
+      box.addEventListener("input", () => box.setCustomValidity(""), {
         once: true,
       });
-      return;
-    }
+    };
+    // A WhatsApp number: 9 to 15 digits, with spaces, dashes, brackets or a
+    // leading + allowed between them. A pasted number may carry invisible marks,
+    // or dots, slashes and long dashes: tidy those first.
+    const phoneBox = $("#customer-phone");
+    phoneBox.value = phoneBox.value
+      .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
+      .replace(/[\u2010-\u2015\u2212./]/g, "-")
+      .trim();
+    const digits = phoneBox.value.replace(/\D/g, "").length;
+    if (!/^\+?[\d\s()-]+$/.test(phoneBox.value) || digits < 9 || digits > 15)
+      return ask(
+        phoneBox,
+        "Please enter a phone number we can reach on WhatsApp, such as 012-345 6789.",
+      );
+    // The courier needs a postcode: five digits on their own.
+    const addressBox = $("#customer-address");
+    if (!/(^|\D)\d{5}(\D|$)/.test(addressBox.value))
+      return ask(addressBox, "Please include your 5-digit postcode.");
+    keepDetails();
     const name = $("#customer-name").value.trim(),
       email = $("#customer-email").value.trim(),
       phone = $("#customer-phone").value.trim(),
       address = $("#customer-address").value.trim(),
       notes = $("#customer-notes").value.trim(),
       totals = orderTotals();
-    if (
-      !name ||
-      !phone ||
-      !address ||
-      !totals.location ||
-      totals.total === null
-    )
+    // A location the fees don't know (a page altered in the browser): say so
+    // rather than do nothing.
+    if (totals.total === null) {
+      $("#customer-delivery").focus();
+      toast("Please choose your delivery location.");
       return;
+    }
     const order =
       "Hello Teasire! I would like to order:\n\n" +
       bag
@@ -2046,6 +2143,10 @@ if (page === "checkout") {
       behavior: reduced.matches ? "instant" : "smooth",
       block: "start",
     });
+    $("#order-review").setAttribute(
+      "aria-label",
+      `Your order${onlineApi ? "" : " " + whatsappOrder} is ready. Amount to pay ${rm(totals.total)}.`,
+    );
     $("#order-review").focus({ preventScroll: true });
   };
   $("#copy-amount").onclick = async () => {
@@ -2191,20 +2292,34 @@ document.querySelectorAll(".signature-menu").forEach((menu) => {
     }
   });
 });
+// The header's menu floats over the page: it closes when Tab moves on from it.
+// (Not the phone menu's or the footer's, where closing would move the links
+// below just as one is pressed.)
+$(".site-nav .signature-menu")?.addEventListener("focusout", (e) => {
+  const menu = e.currentTarget;
+  if (e.relatedTarget && !menu.contains(e.relatedTarget)) menu.open = false;
+});
 document.addEventListener("click", (e) => {
   document.querySelectorAll(".signature-menu[open]").forEach((menu) => {
     if (!menu.contains(e.target)) menu.open = false;
   });
 });
 
+// The Home films start by themselves unless the visitor prefers less motion or
+// has asked their phone to save data; tapping a film plays it either way.
+const keepStill = () =>
+  reduced.matches || navigator.connection?.saveData === true;
+
 // Home film: plays once, silently, while in view and holds on the finished glass.
 // The film has no sound track.
 // Tapping the film (or Enter/Space when it has focus) plays or pauses it.
 const teaFilm = document.querySelector("#tea-film");
 if (teaFilm) {
-  // The page asks for none of the film; visitors who prefer less motion see
-  // the warm poster and never download the film unless they tap play.
-  if (!reduced.matches) teaFilm.preload = "metadata";
+  // The page asks for none of the film; visitors who prefer less motion, or are
+  // saving data, see the warm poster and never download the film unless they
+  // tap play.
+  if (!keepStill()) teaFilm.preload = "metadata";
+  else teaFilm.parentElement.classList.add("no-autoplay");
   let manuallyPaused = false,
     visible = false;
   const playFilm = () => {
@@ -2254,7 +2369,7 @@ if (teaFilm) {
         if (
           visible &&
           !document.hidden &&
-          !reduced.matches &&
+          !keepStill() &&
           !manuallyPaused &&
           !teaFilm.ended
         )
@@ -2267,11 +2382,11 @@ if (teaFilm) {
   filmObserver.observe(teaFilm);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) teaFilm.pause();
-    else if (visible && !reduced.matches && !manuallyPaused && !teaFilm.ended)
+    else if (visible && !keepStill() && !manuallyPaused && !teaFilm.ended)
       playFilm();
   });
   reduced.addEventListener("change", () => {
-    if (reduced.matches) teaFilm.pause();
+    if (keepStill()) teaFilm.pause();
     else if (visible && !manuallyPaused && !teaFilm.ended) playFilm();
   });
 }
@@ -2288,7 +2403,7 @@ if (storyFilm) {
     visible = false;
   const playStory = () => storyFilm.play().catch(() => {});
   function updateStory() {
-    if (visible && !document.hidden && !reduced.matches && !manuallyPaused)
+    if (visible && !document.hidden && !keepStill() && !manuallyPaused)
       playStory();
     else storyFilm.pause();
   }
@@ -2365,7 +2480,10 @@ function updatePayNote() {
   if (total === null) return;
   $("#step-amount").textContent = qrReady ? rm(total) : "the total";
   $("#next-step").textContent = onlineApi
-    ? "Pay " +
+    ? (onlineTesting
+        ? "Online payment is being tested. Please don’t use it for a real order. "
+        : "") +
+      "Pay " +
       rm(total) +
       " online now, or follow the steps below to order on WhatsApp and pay by DuitNow QR."
     : !businessPhone && !qrReady
@@ -2496,14 +2614,19 @@ async function showPaymentResult(billId) {
       order = await r.json();
     if (!r.ok) throw new Error(order.error);
     if (order.paid) {
+      // The payment service says when it is only testing (Billplz's sandbox).
       paidMessage =
+        (order.test ? "TEST ORDER, no money taken.\n\n" : "") +
         "Hello Teasire! I’ve paid " +
         rm(order.total) +
         " online for order " +
         order.ref +
         "." +
         (mine && pending.text ? "\n\n" + pending.text : "");
-      box.innerHTML = `<span class="eyebrow">PAYMENT RECEIVED</span><h3>Thank you, your order ${esc(order.ref)} is paid.</h3><p>We’ve received ${rm(order.total)} and will pack your order soon. ${order.emailed ? "We’ve emailed your order confirmation, and Billplz has emailed your receipt." : "Billplz has emailed your receipt."} We’ll send your tracking number on WhatsApp.</p><a id="paid-whatsapp" class="button hidden" target="_blank" rel="noopener noreferrer">Message us about your order ↗</a>`;
+      const received = order.test
+        ? "<p>This was a test: no money has been taken, and nothing will be packed or sent.</p>"
+        : `<p>We’ve received ${rm(order.total)} and will pack your order soon. ${order.emailed ? "We’ve emailed your order confirmation, and Billplz has emailed your receipt." : "Billplz has emailed your receipt."} We’ll send your tracking number on WhatsApp.</p>`;
+      box.innerHTML = `<span class="eyebrow">${order.test ? "TEST PAYMENT" : "PAYMENT RECEIVED"}</span><h3>Thank you, your order ${esc(order.ref)} is paid.</h3>${received}<a id="paid-whatsapp" class="button hidden" target="_blank" rel="noopener noreferrer">Message us about your order ↗</a>`;
       updatePaidWhatsApp();
       if (mine) {
         bag = [];
@@ -2512,6 +2635,7 @@ async function showPaymentResult(billId) {
         invalidateOrder();
         try {
           localStorage.removeItem("teasire-pending-order");
+          sessionStorage.removeItem("teasire-details");
         } catch {}
       }
     } else
@@ -2553,6 +2677,7 @@ if (page === "checkout" || page === "policies")
       )
         return;
       onlineApi = api.href.replace(/\/$/, "");
+      onlineTesting = !config.enabled;
       // Billplz sends its receipt by email, so paying online needs one.
       const emailBox = $("#customer-email");
       if (emailBox) {
@@ -2589,8 +2714,17 @@ function renderBusinessDetails(config) {
   const contact = $("#policy-contact-details");
   if (contact) contact.innerHTML = contactDetails(info);
 }
+// A change to the bag or the details withdraws the order prepared from them.
 function invalidateOrder() {
   if (!$("#order-review")) return;
+  // Say so, and close the QR: it must not be paid for an order not yet sent.
+  if (whatsappOrder) {
+    $(".tng-payment").open = false;
+    if (bag.length)
+      $("#order-changed").textContent =
+        "Your order has changed. Please prepare it again to send it.";
+  }
+  if (!bag.length) $("#order-changed").textContent = "";
   $("#order-review").classList.add("hidden");
   whatsappOrder = "";
   updateReceipt();
@@ -2601,6 +2735,15 @@ function invalidateOrder() {
   $("#pay-online").classList.add("hidden");
   $("#pay-status").textContent = "";
   $("#copy-status").textContent = "";
+}
+// The same, from a button in the bag. On wide screens the bag sits beside the
+// payment steps, which get shorter: scroll by as much as the bag moved, so the
+// button stays under the pointer for a second press.
+function withdrawFromBag() {
+  const top = () => $("#bag-title").getBoundingClientRect().top,
+    was = top();
+  invalidateOrder();
+  scrollBy({ top: top() - was, behavior: "instant" });
 }
 function savedBlends() {
   try {
@@ -2746,11 +2889,11 @@ if (!$(".site-footer")?.hasAttribute("data-business"))
     })
     .catch(() => {});
 
-// Phones: the round WhatsApp and bag buttons slip away while the page is
+// Phones and tablets: the round WhatsApp and bag buttons slip away while the page is
 // scrolled down and come back when it is scrolled up, at the foot of the page,
 // or when the keyboard reaches them (enhancements.css).
 {
-  const phone = matchMedia("(max-width: 750px)"),
+  const small = matchMedia("(max-width: 1100px)"),
     root = document.documentElement;
   let lastY = scrollY;
   const away = (on) => root.classList.toggle("floats-away", on);
@@ -2761,9 +2904,11 @@ if (!$(".site-footer")?.hasAttribute("data-business"))
         atFoot = y + innerHeight >= document.documentElement.scrollHeight - 40;
       const panelOpen =
         document.querySelector("#whatsapp-panel:not(.hidden)") !== null;
-      if (!phone.matches || atFoot || y < 120 || panelOpen) away(false);
+      if (!small.matches || atFoot || y < 120 || panelOpen) away(false);
       else if (y > lastY + 6) away(true);
       else if (y < lastY - 6) away(false);
+      // Not moved far enough yet: keep counting, so a slow scroll works too.
+      else return;
       lastY = y;
     },
     { passive: true },
@@ -2771,7 +2916,7 @@ if (!$(".site-footer")?.hasAttribute("data-business"))
   addEventListener("focusin", (e) => {
     if (e.target.closest?.(".whatsapp-float, .bag-float")) away(false);
   });
-  phone.addEventListener("change", () => away(false));
+  small.addEventListener("change", () => away(false));
 }
 // Keep an open tab from replacing newer selections made in another tab.
 function refreshBag() {
@@ -2798,6 +2943,11 @@ addEventListener("storage", (e) => {
 addEventListener("pageshow", (e) => {
   if (!e.persisted) return;
   syncBag();
+  // Back from the payment page without paying: Pay online works again.
+  if (page === "checkout") {
+    $("#pay-online").disabled = false;
+    $("#pay-status").textContent = "";
+  }
   clearTimeout(toastTimer);
   $("#toast").classList.remove("show");
   $("#toast").textContent = "";

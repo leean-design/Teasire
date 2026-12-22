@@ -182,6 +182,15 @@
             : "back";
       markIntro();
     }
-    e.viewTransition.finished.then(clear, clear);
+    // While a turn plays, the browser gives every press to the page as a whole
+    // rather than to the button under it. A press ends the turn at once, so on
+    // a touch screen the button still gets the tap (a mouse needs a second click).
+    const hurry = () => e.viewTransition.skipTransition();
+    addEventListener("pointerdown", hurry, { capture: true });
+    const done = () => {
+      removeEventListener("pointerdown", hurry, { capture: true });
+      clear();
+    };
+    e.viewTransition.finished.then(done, done);
   });
 })();

@@ -17,7 +17,13 @@ const config = (name) =>
 const prices = config("prices"),
   business = config("business");
 const site = "https://leean-design.github.io/Teasire";
-// Tests follow whatever site.js charges, so a price change doesn't break them.
+// These tests check every pull request, so an ordinary edit to the site must not
+// break them: they follow whatever site.js charges, with a free delivery rule of
+// their own, and fill in any business detail that is left empty.
+prices.freeDeliveryFrom = prices.teas[0].price * 7.5;
+prices.freeDeliveryLocations = ["Peninsular Malaysia"];
+business.business.email ||= "shop@example.com";
+business.business.registeredName ||= "Example Tea Shop";
 const tea = prices.teas[0].name,
   per10 = prices.teas[0].price,
   fee = prices.deliveryFees["Peninsular Malaysia"],
@@ -38,6 +44,7 @@ function setup({
   resendStatus = 200,
 } = {}) {
   const store = new Map(),
+    saved = new Map(), // the options each order was saved with
     calls = [];
   const env = {
     SITE_URL: site,
@@ -52,13 +59,28 @@ function setup({
           ORDER_EMAIL_FROM: "Teasire <orders@example.com>",
         }
       : {}),
+    // Like Cloudflare's store: listed in name order, a page at a time.
     ORDERS: {
       get: async (k) => store.get(k) ?? null,
-      put: async (k, v) => void store.set(k, v),
-      list: async () => ({ keys: [...store.keys()].map((name) => ({ name })) }),
+      put: async (k, v, options) => {
+        store.set(k, v);
+        saved.set(k, options);
+      },
+      list: async ({ limit = 1000, cursor = 0 }) => {
+        const names = [...store.keys()].sort(),
+          end = Number(cursor) + limit;
+        return {
+          keys: names
+            .slice(Number(cursor), end)
+            .map((name) => ({ name, metadata: saved.get(name)?.metadata })),
+          list_complete: end >= names.length,
+          cursor: String(end),
+        };
+      },
     },
   };
-  let bill = { paid: false };
+  let bill = { paid: false },
+    billAnswer = 200;
   globalThis.fetch = async (url, init = {}) => {
     calls.push({ url: String(url), init });
     if (String(url).endsWith("/config/prices.json"))
@@ -75,10 +97,20 @@ function setup({
         url: "https://billplz/bills/abc123",
       });
     if (String(url).endsWith("/api/v3/bills/abc123"))
-      return Response.json(bill);
+      return Response.json(bill, { status: billAnswer });
     return new Response("?", { status: 404 });
   };
-  return { env, store, calls, setBill: (b) => (bill = b) };
+  return {
+    env,
+    store,
+    saved,
+    calls,
+    setBill: (b, status = 200) => {
+      bill = b;
+      billAnswer = status;
+    },
+    setResend: (status) => (resendStatus = status),
+  };
 }
 const post = (path, body, origin = "https://leean-design.github.io") =>
   new Request("https://pay.example.workers.dev" + path, {
@@ -97,7 +129,7 @@ test("prices come from the price list, not the browser", () => {
   assert.equal(o.total, per10 * 2 + fee);
   assert.equal(o.customer.phone, "60123456789");
 });
-test("free delivery from the threshold, Peninsular Malaysia only", () => {
+test("free delivery from the threshold, to the listed locations only", () => {
   // Packs of 10 bringing the tea total to the threshold or just above it.
   const packs = Math.ceil(prices.freeDeliveryFrom / per10),
     order = (location, list = prices) =>
@@ -108,7 +140,6 @@ test("free delivery from the threshold, Peninsular Malaysia only", () => {
         },
         list,
       );
-  assert.deepEqual(prices.freeDeliveryLocations, ["Peninsular Malaysia"]);
   assert.equal(order("Peninsular Malaysia").delivery, 0);
   assert.equal(order("Sabah").delivery, prices.deliveryFees.Sabah);
   assert.equal(order("Sarawak").delivery, prices.deliveryFees.Sarawak);
@@ -122,13 +153,13 @@ test("free delivery from the threshold, Peninsular Malaysia only", () => {
 });
 test("rejects bad quantities and missing details", () => {
   assert.ok(
-    priceOrder({ items: [{ name: "x", qty: 15 }], customer }, prices).error,
+    priceOrder({ items: [{ name: tea, qty: 15 }], customer }, prices).error,
   );
   assert.ok(priceOrder({ items: [], customer }, prices).error);
   assert.ok(
     priceOrder(
       {
-        items: [{ name: "x", qty: 10 }],
+        items: [{ name: tea, qty: 10 }],
         customer: { ...customer, address: "" },
       },
       prices,
@@ -137,12 +168,83 @@ test("rejects bad quantities and missing details", () => {
   assert.ok(
     priceOrder(
       {
-        items: [{ name: "x", qty: 10 }],
+        items: [{ name: tea, qty: 10 }],
         customer: { ...customer, location: "Mars" },
       },
       prices,
     ).error,
   );
+});
+test("takes every blend the Blend Studio can send, and nothing made up", () => {
+  const order = (name) =>
+    priceOrder({ items: [{ name, qty: 10 }], customer }, prices);
+  // The site's own ingredients, name rule and bag wording, read from site.js.
+  const site = fs.readFileSync(
+      new URL("../../dist/site.js", import.meta.url),
+      "utf8",
+    ),
+    all = Function(
+      site.match(/const ingredients = \[.*?\n\];/s)[0] + "return ingredients;",
+    )(),
+    named = all.map((i) => i.name),
+    notes = all.filter((i) => !i.base).map((i) => i.name),
+    recipes = [];
+  assert.ok(
+    site.includes('" — " + description'),
+    "site.js now names blends in the bag another way: change isBlend to match",
+  );
+  for (const base of all.filter((i) => i.base).map((i) => i.name))
+    for (const main of notes)
+      for (const side of [...notes, "none"]) {
+        const p = { [base]: 70, [main]: 20 };
+        if (side === "none") p[base] += 10;
+        else p[side] = (p[side] || 0) + 10;
+        recipes.push(p);
+      }
+  // A blend saved with every ingredient in it, as an early Blend Studio allowed.
+  recipes.push(
+    Object.fromEntries(
+      named.map((n, i) => [n, i ? 10 : 110 - named.length * 10]),
+    ),
+  );
+  const wording = (p) =>
+    Object.entries(p)
+      .map(([n, v]) => n + " " + v + "%")
+      .join(", ");
+  for (const p of recipes)
+    assert.equal(
+      order("My Tea Blend — " + wording(p)).tea,
+      prices.customBlendPrice,
+      wording(p),
+    );
+  // Customers name blends as they like.
+  for (const name of [
+    "Sunday Garden",
+    "桂花 🌸 morning",
+    "Mum — 60% love, 40% tea",
+    "100%",
+    "—",
+    '<b>Tea</b> & "honey", it\'s',
+    tea,
+    "W".repeat(50),
+    "", // an early Blend Studio kept a name of only spaces
+  ]) {
+    const full = (name + " — " + wording(recipes.at(-1))).trim(),
+      o = order(full);
+    assert.equal(o.error, undefined, name);
+    assert.equal(o.items[0].name, full);
+  }
+  for (const name of [
+    "Free iPhone",
+    "toString",
+    "Blushing Rose 2",
+    "Sunday — ",
+    "Sunday — Green tea",
+    "Sunday — Green tea 70%, Rose 20%",
+    "Sunday — Green tea 100%, free iPhone",
+    "Green tea 70%, Rose 30%",
+  ])
+    assert.match(order(name).error, /isn’t available any more/, name);
 });
 
 test("creates a bill, takes the callback and reports paid", async () => {
@@ -158,7 +260,7 @@ test("creates a bill, takes the callback and reports paid", async () => {
   const bill = await r.json();
   assert.equal(bill.url, "https://billplz/bills/abc123");
   assert.equal(bill.total, oneBag);
-  assert.match(bill.ref, /^TS-\d{6}-[A-Z2-9]{4}$/);
+  assert.match(bill.ref, /^TEST-\d{6}-[A-Z2-9]{4}$/);
   const sent = new URLSearchParams(
     calls.find((c) => c.init.method === "POST").init.body,
   );
@@ -212,6 +314,7 @@ test("creates a bill, takes the callback and reports paid", async () => {
     ref: bill.ref,
     paid: true,
     total: oneBag,
+    test: true,
     emailed: false,
   });
   // Order emails are off unless set up: nothing was sent anywhere.
@@ -247,11 +350,6 @@ test("status checks Billplz when the callback hasn't arrived", async () => {
     await worker.fetch(new Request("https://x/bills/abc123"), env)
   ).json();
   assert.equal(s.paid, false);
-  setBill({ paid: true, amount: 100 }); // wrong amount: not paid
-  s = await (
-    await worker.fetch(new Request("https://x/bills/abc123"), env)
-  ).json();
-  assert.equal(s.paid, false);
   setBill({ paid: true, amount: Number(cents(oneBag)), paid_at: "now" });
   s = await (
     await worker.fetch(new Request("https://x/bills/abc123"), env)
@@ -259,6 +357,134 @@ test("status checks Billplz when the callback hasn't arrived", async () => {
   assert.equal(s.paid, true);
   assert.equal(JSON.parse(store.get("bill:abc123")).status, "paid");
   assert.equal(s.ref, bill.ref);
+});
+
+test("says it couldn't check, not 'not paid', without a clear answer", async () => {
+  const { env, store, setBill } = setup();
+  await paidOrder(env);
+  const check = async () => {
+    const r = await worker.fetch(
+      new Request("https://x/bills/abc123", {
+        headers: { origin: "https://leean-design.github.io" },
+      }),
+      env,
+    );
+    return [
+      r.status,
+      r.headers.has("access-control-allow-origin"),
+      await r.json(),
+    ];
+  };
+  for (const [answer, status] of [
+    [{}, 500],
+    [{}, 429],
+    [{ paid: false }, 404],
+    [{}, 200],
+    [{ paid: true, amount: 100 }, 200], // paid, but not this order's total
+  ]) {
+    setBill(answer, status);
+    const [code, readable, body] = await check();
+    assert.equal(code, 502, JSON.stringify([answer, status]));
+    assert.ok(readable); // the page may read the answer
+    assert.equal(body.paid, undefined);
+    assert.equal(JSON.parse(store.get("bill:abc123")).status, "pending");
+  }
+  setBill({ paid: false });
+  assert.equal((await check())[2].paid, false);
+});
+
+test("sandbox orders are marked as tests; real ones are not", async () => {
+  for (const [api, test, start] of [
+    ["https://www.billplz-sandbox.com", true, /^TEST-\d{6}-[A-Z2-9]{4}$/],
+    ["https://www.billplz.com", false, /^TS-\d{6}-[A-Z2-9]{4}$/],
+  ]) {
+    const { env, store, calls } = setup({ emails: true });
+    env.BILLPLZ_API = api;
+    const { bill, callback } = await paidOrder(env);
+    assert.equal(bill.test, test);
+    assert.match(bill.ref, start);
+    assert.equal(JSON.parse(store.get("bill:abc123")).test, test);
+    assert.equal((await callback()).status, 200);
+    const status = await (
+      await worker.fetch(new Request("https://x/bills/abc123"), env)
+    ).json();
+    assert.equal(status.paid, true);
+    assert.equal(status.test, test);
+    assert.equal(status.ref, bill.ref);
+    for (const mail of emailsSent(calls))
+      assert.equal(mail.text.includes("This is a test order"), test);
+  }
+});
+
+test("too many orders from one address are asked to wait", async () => {
+  const { env, calls } = setup(),
+    asked = [];
+  let left = 2;
+  env.BILL_LIMIT = {
+    limit: async ({ key }) => {
+      asked.push(key);
+      return { success: left-- > 0 };
+    },
+  };
+  const order = () => {
+    const r = post("/bills", { items: [{ name: tea, qty: 10 }], customer });
+    r.headers.set("cf-connecting-ip", "203.0.113.7");
+    return worker.fetch(r, env);
+  };
+  assert.equal((await order()).status, 200);
+  assert.equal((await order()).status, 200);
+  const made = calls.length,
+    r = await order();
+  assert.equal(r.status, 429);
+  assert.ok(r.headers.has("access-control-allow-origin"));
+  assert.match((await r.json()).error, /wait a minute/);
+  assert.equal(calls.length, made); // no bill was asked for
+  assert.deepEqual(new Set(asked), new Set(["203.0.113.7"]));
+});
+
+test("unpaid orders are kept 90 days, paid ones 400", async () => {
+  const { env, saved } = setup(),
+    kept = () => saved.get("bill:abc123").expirationTtl / 86400;
+  const { callback } = await paidOrder(env);
+  assert.equal(kept(), 90);
+  await callback();
+  assert.equal(kept(), 400);
+  assert.ok(saved.get("bill:abc123").metadata.createdAt);
+});
+
+test("/orders shows the newest 100, however many there are", async () => {
+  const { env, store } = setup(),
+    put = (n, metadata) => {
+      // Billplz's IDs are random, so their order says nothing about the date.
+      const billId = ((n * 7919) % 100003) + "x",
+        createdAt = new Date(Date.UTC(2026, 0, 1) + n * 60000).toISOString();
+      return env.ORDERS.put(
+        "bill:" + billId,
+        JSON.stringify({ n, billId, createdAt }),
+        metadata ? { metadata: { createdAt } } : {},
+      );
+    };
+  const list = async () =>
+    (
+      await (
+        await worker.fetch(
+          new Request("https://x/orders", {
+            headers: { authorization: "Bearer admin" },
+          }),
+          env,
+        )
+      ).json()
+    ).map((o) => o.n);
+  // More than one page of the store, some saved before dates were kept beside them.
+  for (let n = 0; n < 1150; n++) await put(n, n >= 50);
+  assert.deepEqual(
+    await list(),
+    Array.from({ length: 100 }, (_, i) => 1149 - i),
+  );
+  // With few orders, those without a date beside them still sort by date.
+  store.clear();
+  for (let n = 0; n < 5; n++) await put(n, n % 2);
+  assert.deepEqual(await list(), [4, 3, 2, 1, 0]);
 });
 
 // Places an order and has Billplz report it paid, as in the test above.
@@ -309,7 +535,7 @@ test("a paid order emails the customer and the shop, once each", async () => {
   assert.equal(toCustomer.from, "Teasire <orders@example.com>");
   assert.equal(toCustomer.reply_to, business.business.email);
   assert.match(toCustomer.subject, new RegExp(bill.ref));
-  assert.match(toCustomer.text, new RegExp("10 × " + tea));
+  assert.ok(toCustomer.text.includes("10 × " + tea));
   assert.ok(toCustomer.text.includes("Total paid: RM" + oneBag.toFixed(2)));
   assert.ok(toCustomer.text.includes(customer.address));
   assert.ok(toCustomer.text.includes(business.business.registeredName));
@@ -349,13 +575,53 @@ test("no emails while the site's switch is off", async () => {
 test("an email failure doesn't lose the payment, and is retried", async () => {
   const failing = setup({ emails: true, resendStatus: 500 });
   const { callback } = await paidOrder(failing.env);
-  assert.equal((await callback()).status, 200);
-  const saved = JSON.parse(failing.store.get("bill:abc123"));
-  assert.equal(saved.status, "paid");
-  assert.equal(saved.emails, undefined);
-  // Next time Billplz repeats its message, the emails are tried again.
-  await callback();
+  // Not a 200, so Billplz sends its message again.
+  assert.equal((await callback()).status, 503);
+  const order = () => JSON.parse(failing.store.get("bill:abc123"));
+  assert.equal(order().status, "paid");
+  assert.equal(order().emails, undefined);
+  // When it does, the emails are tried again.
+  assert.equal((await callback()).status, 503);
   assert.equal(emailsSent(failing.calls).length, 4);
+  // They are also tried when the customer comes back to the site.
+  failing.setResend(200);
+  const status = async () =>
+    (
+      await worker.fetch(new Request("https://x/bills/abc123"), failing.env)
+    ).json();
+  assert.deepEqual([(await status()).emailed, order().status], [true, "paid"]);
+  assert.ok(order().emails.customer && order().emails.shop);
+  assert.equal(emailsSent(failing.calls).length, 6);
+  // Once sent, never again.
+  assert.equal((await callback()).status, 200);
+  await status();
+  assert.equal(emailsSent(failing.calls).length, 6);
+});
+
+test("an old order's emails are not sent when its page is opened again", async () => {
+  const { env, store, calls } = setup({ emails: true, resendStatus: 500 });
+  await (await paidOrder(env)).callback();
+  const order = JSON.parse(store.get("bill:abc123"));
+  order.createdAt = new Date(Date.now() - 25 * 3600 * 1000).toISOString();
+  store.set("bill:abc123", JSON.stringify(order));
+  const tried = emailsSent(calls).length;
+  await worker.fetch(new Request("https://x/bills/abc123"), env);
+  assert.equal(emailsSent(calls).length, tried);
+});
+
+test("a store that refuses a second quick save doesn't fail the payment", async () => {
+  const { env, store, calls } = setup({ emails: true });
+  const { callback } = await paidOrder(env);
+  const put = env.ORDERS.put;
+  let saves = 0;
+  env.ORDERS.put = async (...args) => {
+    if (++saves > 1) throw new Error("KV PUT failed: 429 Too Many Requests");
+    return put(...args);
+  };
+  assert.equal((await callback()).status, 200);
+  assert.equal(saves, 2);
+  assert.equal(emailsSent(calls).length, 2);
+  assert.equal(JSON.parse(store.get("bill:abc123")).status, "paid");
 });
 
 test("order emails read well as plain text", () => {

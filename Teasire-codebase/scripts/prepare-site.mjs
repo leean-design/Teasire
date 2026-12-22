@@ -4,6 +4,33 @@ import path from "node:path";
 import crypto from "node:crypto";
 const root = path.resolve(import.meta.dirname, ".."),
   dist = path.join(root, "dist");
+// A settings file from dist/config/; a typing slip in it is reported by name.
+const readConfig = (name) => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(dist, "config", name), "utf8"));
+  } catch (e) {
+    throw new Error(`dist/config/${name} can't be read: ${e.message}`);
+  }
+};
+// Everything below up to the first file written only checks: a mistake stops
+// the script with nothing changed, and the published site stays as it was.
+// First, a slip in either script would leave the bag and every button dead.
+for (const file of ["site.js", "transitions.js"])
+  new vm.Script(fs.readFileSync(path.join(dist, file), "utf8"), {
+    filename: "dist/" + file,
+  });
+// Never open online payment to customers while the payments worker still uses
+// the Billplz sandbox: their orders would look paid with no money taken.
+if (
+  readConfig("payments.json").enabled &&
+  /^\s*BILLPLZ_API\s*=\s*["'][^"']*sandbox/m.test(
+    fs.readFileSync(path.join(root, "worker", "wrangler.toml"), "utf8"),
+  )
+)
+  throw new Error(
+    'Online payment is switched on ("enabled": true in dist/config/payments.json), but BILLPLZ_API in worker/wrangler.toml still names the Billplz sandbox, which takes no real money. ' +
+      'To publish now, set "enabled" back to false. To go live, follow step 7 under "Online payments (Billplz)" in the README first.',
+  );
 // Each stylesheet and script is linked with a version made from its content, so
 // a page from a new deploy never pairs with an old copy still in a browser's
 // cache (GitHub Pages lets browsers keep each file for 10 minutes).
@@ -63,9 +90,7 @@ const renderSource = source.slice(0, renderEnd);
 // The business details (who runs the shop, its SSM number and how to reach it)
 // go into each page's HTML too, so the footer and Contact show them without
 // waiting for the browser to fetch the file.
-const siteConfig = JSON.parse(
-  fs.readFileSync(path.join(dist, "config", "business.json"), "utf8"),
-);
+const siteConfig = readConfig("business.json");
 // Search engines read these hidden notes to show a tea's price, photo and
 // availability in results, and the shop's name and details for the site.
 const structured = (data) =>
@@ -156,6 +181,19 @@ const teas = vm.runInContext("teas", inventory);
 // The shop's WhatsApp number from config/business.json, checked as site.js
 // checks it; empty when there is none.
 const shopPhone = vm.runInContext("pagePay.phone", inventory);
+// A number or email that can't be used would drop out of every page without a
+// word, and WhatsApp is how customers order: stop instead. Empty is fine.
+if (String(siteConfig.whatsappNumber || "").trim() && !shopPhone)
+  throw new Error(
+    `whatsappNumber "${siteConfig.whatsappNumber}" in dist/config/business.json can't be used. Write it with the country code first (60 for Malaysia) and no 0 in front: 012-345 6789 is 60123456789.`,
+  );
+if (
+  String(shop.email || "").trim() &&
+  !vm.runInContext("pageBusiness.email", inventory)
+)
+  throw new Error(
+    `email "${shop.email}" in dist/config/business.json is not a full email address, such as name@example.com.`,
+  );
 // The DuitNow QR picture the bag page shows (pagePay.qr): stop before
 // publishing a payment card whose QR is missing, and say when the one named in
 // config/business.json can't be used.
@@ -187,6 +225,23 @@ if (missing.length)
       missing.join("\n  ") +
       "\nRun `python scripts/make-photo-sizes.py` to create them.",
   );
+// A removed tea's old page would stay online with nothing to sell.
+const pageFiles = () =>
+    fs
+      .readdirSync(dist)
+      .filter((f) => f.endsWith(".html") && !f.startsWith("__")),
+  productOf = (html) => html.match(/data-product="([^"]+)"/)?.[1];
+const leftOver = pageFiles().filter((file) => {
+  const id = productOf(fs.readFileSync(path.join(dist, file), "utf8"));
+  return id && !teas.some((t) => t.id === id);
+});
+if (leftOver.length)
+  throw new Error(
+    "These pages are for teas no longer in site.js:\n  " +
+      leftOver.map((file) => "dist/" + file).join("\n  ") +
+      '\nDelete them, then run this again (see "Remove a tea" in the README).',
+  );
+// All checked: files are written from here on.
 // The payments worker prices orders from this file, so a changed bag can't change what is charged.
 fs.writeFileSync(
   path.join(dist, "config", "prices.json"),
@@ -236,15 +291,14 @@ if (!fs.existsSync(path.join(dist, "404.html")))
         '<meta name="description" content="This page could not be found. Explore Teasire flower teas, fruit teas and custom botanical blends."',
       ),
   );
+const rmWhole = vm.runInContext("rmWhole", inventory);
 const urls = [];
 let pageCount = 0;
-for (const file of fs
-  .readdirSync(dist)
-  .filter((f) => f.endsWith(".html") && !f.startsWith("__"))) {
+for (const file of pageFiles()) {
   const p = path.join(dist, file);
   let html = fs.readFileSync(p, "utf8");
   const page = html.match(/data-page="([^"]+)"/)?.[1] || "home";
-  const product = html.match(/data-product="([^"]+)"/)?.[1];
+  const product = productOf(html);
   const ctx = makeContext(page, file, product);
   vm.runInContext(renderSource, ctx);
   const markup = vm.runInContext("pageMarkup()", ctx);
@@ -252,8 +306,9 @@ for (const file of fs
   const title = tea
     ? tea.name + " (" + tea.blend + ") — Teasire"
     : unesc(html.match(/<title>(.*?)<\/title>/s)[1]);
+  // The price comes first, so a shared link or search result never cuts it off.
   const desc = tea
-    ? tea.description + " Individually packed teabags, available in Malaysia."
+    ? `${rmWhole(tea.price)} for 10 teabags. ${tea.description} Delivered across Malaysia.`
     : unesc(
         html.match(/<meta name="description" content="([^"]*)"/)?.[1] || "",
       ) ||
@@ -299,10 +354,12 @@ for (const file of fs
       : "";
     body = body.replace(tag, tag.replace(">", attrs + ">"));
   }
+  // The wheel's ten photos would otherwise arrive before the script that spins it.
+  const scriptFirst = page === "discover" ? ' fetchpriority="high"' : "";
   // The home page is listed at the site's own address, without "index.html".
   const pageUrl = origin + "/" + (file === "index.html" ? "" : file);
   // Meaningful initial HTML is served before the interactive script starts.
-  html = `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${base}<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="theme-color" content="#ffffff">${base ? "" : `<link rel="canonical" href="${pageUrl}">`}${noindex ? '<meta name="robots" content="noindex,follow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="Teasire"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${pageUrl}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(imageAlt)}"><meta name="twitter:card" content="summary_large_image">${tea ? teaData(tea, origin + "/" + file, origin + "/assets/clean/" + tea.image + ".webp") : file === "index.html" ? shopData() : ""}<link rel="icon" type="image/png" sizes="192x192" href="assets/teasire-tab-icon.png"><link rel="apple-touch-icon" href="assets/teasire-touch-icon.png">${base ? transitionHead.replace(waitForContent, "") : transitionHead}${file === "index.html" ? heroHead : ""}<link rel="preload" href="assets/fonts/lora.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${versioned("site.css")}"><link rel="stylesheet" href="${versioned("enhancements.css")}"><script src="${versioned("site.js")}" defer></script></head><body data-page="${page}"${product ? ' data-product="' + product + '"' : ""}${tea ? ' data-series="' + tea.series + '"' : ""}>${body}</body></html>\n`;
+  html = `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${base}<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="theme-color" content="#ffffff">${base ? "" : `<link rel="canonical" href="${pageUrl}">`}${noindex ? '<meta name="robots" content="noindex,follow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="Teasire"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${pageUrl}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(imageAlt)}"><meta name="twitter:card" content="summary_large_image">${tea ? teaData(tea, origin + "/" + file, origin + "/assets/clean/" + tea.image + ".webp") : file === "index.html" ? shopData() : ""}<link rel="icon" type="image/png" sizes="192x192" href="assets/teasire-tab-icon.png"><link rel="apple-touch-icon" href="assets/teasire-touch-icon.png">${base ? transitionHead.replace(waitForContent, "") : transitionHead}${file === "index.html" ? heroHead : ""}<link rel="preload" href="assets/fonts/lora.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${versioned("site.css")}"><link rel="stylesheet" href="${versioned("enhancements.css")}"><script src="${versioned("site.js")}" defer${scriptFirst}></script></head><body data-page="${page}"${product ? ' data-product="' + product + '"' : ""}${tea ? ' data-series="' + tea.series + '"' : ""}>${body}</body></html>\n`;
   fs.writeFileSync(p, html);
   pageCount++;
   if (!noindex) urls.push(pageUrl);
