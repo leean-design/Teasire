@@ -210,13 +210,6 @@ h4 {
 .detail-image {
   top: 30px;
 }
-.facts {
-  font-size: 12px;
-  line-height: 1.7;
-}
-.facts strong {
-  font-weight: 500;
-}
 .product-details > .eyebrow {
   line-height: 1.8;
 }
@@ -253,7 +246,7 @@ textarea {
   border-radius: 2px;
   line-height: 1.5;
   background: #fff;
-  border: 1px solid #b8c4bc;
+  border: 1px solid #84938a;
   max-width: 100%;
 }
 .option {
@@ -286,17 +279,23 @@ textarea {
   padding-bottom: 0;
 }
 .saved-recipe p {
-  font-size: 12px;
+  font-size: 14px;
   margin-bottom: 10px;
 }
 .saved-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 .saved-actions .button {
-  font-size: 11px;
+  padding-inline: 8px;
+}
+.saved-actions .plain {
+  padding-inline: 0;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .options .option:disabled {
   opacity: 0.5;
@@ -309,9 +308,9 @@ textarea {
   position: sticky;
   top: 30px;
 }
+/* One field under another, all the same distance apart. */
 .checkout-layout .row {
-  grid-template-columns: 1fr;
-  gap: 0;
+  display: block;
 }
 .cart-item {
   grid-template-columns: 65px minmax(0, 1fr);
@@ -809,15 +808,10 @@ main li {
 }
 .eyebrow,
 .marquee span,
-.facts div,
 th,
 .tng-status {
   font-size: 12px;
   letter-spacing: 0.12em;
-}
-.facts strong {
-  font-size: 15px;
-  letter-spacing: normal;
 }
 .link,
 .button,
@@ -934,11 +928,11 @@ details > summary {
     rgba(6, 13, 12, 0.3) 100%
   );
 }
-/* The words and film share the page's column (1140px at most, 5% padding). */
+/* The words and film share the page's column (1140px at most). */
 .film-hero-inner {
   max-width: 1140px;
   margin: 0 auto;
-  padding: 48px 5%;
+  padding: 48px var(--side);
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: center;
@@ -1063,8 +1057,8 @@ details > summary {
   /* Upright tablets: the words start on the same edge as the page below. */
   @media (min-width: 751px) {
     .film-hero-inner {
-      padding-left: max(5%, env(safe-area-inset-left, 0px));
-      padding-right: max(5%, env(safe-area-inset-right, 0px));
+      padding-left: max(var(--side), env(safe-area-inset-left, 0px));
+      padding-right: max(var(--side), env(safe-area-inset-right, 0px));
     }
   }
   .film-hero-media {
@@ -2308,18 +2302,6 @@ body:has(#whatsapp-panel:not(.hidden)) .bag-float {
 .toast.show a {
   pointer-events: auto;
 }
-@media (max-width: 750px) {
-  .bag-float {
-    right: 18px;
-    bottom: calc(85px + env(safe-area-inset-bottom));
-    width: 57px;
-    height: 57px;
-  }
-  /* Clear of both buttons on narrow screens. */
-  .toast {
-    bottom: calc(154px + env(safe-area-inset-bottom));
-  }
-}
 @media (max-width: 899px) {
   /* Home's opening: the line about what is sold ends short of the bag button,
      and both buttons end short of the round buttons, which sit beside one or
@@ -2327,11 +2309,6 @@ body:has(#whatsapp-panel:not(.hidden)) .bag-float {
   .has-bag .film-hero-note {
     padding-right: 64px;
   }
-  .film-hero-actions .button {
-    margin-right: 160px;
-  }
-}
-@media (max-width: 750px) {
   .film-hero-actions .button {
     margin-right: 66px;
   }
@@ -2568,12 +2545,11 @@ b {
 }
 
 /* One column edge for the whole page above phone width: the header's bag and
-   the footer line up with the page content (pages are 1140px at most, with 5%
-   side padding). */
+   the footer line up with the page content (pages are 1140px at most). */
 @media (min-width: 751px) {
   .site-header,
   .site-footer {
-    padding-inline: calc(max(0px, (100% - 1140px) / 2) + 5%);
+    padding-inline: calc(max(0px, (100% - 1140px) / 2) + var(--side));
   }
   /* The bag drawing sits 10px inside its 52px button: its edge meets the column. */
   .header-tools {
@@ -2606,6 +2582,24 @@ b {
   }
   .footer-links {
     padding-top: 0;
+  }
+  /* Its two series open under it, as on phones: opening upwards, they would
+     cover the logo. */
+  .footer-signature .signature-dropdown {
+    position: static;
+    width: auto;
+    min-width: 0;
+    box-shadow: none;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    backdrop-filter: none;
+  }
+  .footer-signature .signature-dropdown::before {
+    display: none;
+  }
+  .footer-signature .signature-dropdown > a {
+    padding: 12px 0 !important;
   }
 }
 /* Phones: the links fill the rows in order, two to a row, so Signature Blend
@@ -2697,9 +2691,7 @@ b {
 .page > .product-layout {
   margin-top: 30px;
 }
-/* Tea pages on phones: the two tea facts sit flush with the text above them,
-   so a long ingredient (Chrysanthemum) no longer pushes a 320px-wide page
-   sideways. */
+/* Tea pages on phones: the photo and the words in one column. */
 @media (max-width: 750px) {
   .product-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -2707,9 +2699,6 @@ b {
   .page > .product-layout {
     margin-top: 18px;
     row-gap: 24px;
-  }
-  .facts div {
-    padding-inline: 0;
   }
 }
 /* A shared tea link opens on the tea's photo with its name, ingredients and
@@ -3216,6 +3205,14 @@ html:not(.has-bag) .pay-card > h3 {
     forced-color-adjust: none;
     background: CanvasText;
   }
+  /* The chosen mood and ingredients, told apart by their fill. */
+  .mood[aria-pressed="true"],
+  .option.selected {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
 }
 
 /* Keyboard focus stops clear of the round WhatsApp button (and the bag button
@@ -3262,13 +3259,18 @@ html.has-bag #checkout-items > .empty {
   padding-inline: 10px;
   text-align: center;
 }
-@container (min-width: 560px) {
+@container (min-width: 580px) {
   #builder-fields .options-main,
   #builder-fields .options-side {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  /* Room for "Chrysanthemum" on one line. */
+  #builder-fields .options-main .option,
+  #builder-fields .options-side .option {
+    padding-inline: 4px;
+  }
 }
-@container (max-width: 265px) {
+@container (max-width: 268px) {
   #builder-fields .options-main,
   #builder-fields .options-side {
     grid-template-columns: minmax(0, 1fr);
@@ -3329,26 +3331,29 @@ main .grid + p.fine {
   margin-block: -11px;
 }
 
-/* Phones: the round WhatsApp and bag buttons are a little smaller, and slip
-   away below the screen while the page is scrolled down, so they never sit
+/* Phones and tablets: the WhatsApp button is round, like the bag button above
+   it, so neither covers the page's words or buttons, and both slip away below the screen while the page is scrolled down, so they never sit
    over a price, a quantity or a tea's name being read. Scrolling back up (or
    reaching the foot of the page) brings them back (site.js). */
-@media (max-width: 750px) {
+@media (max-width: 1100px) {
   .whatsapp-float {
+    right: 18px;
+    bottom: calc(18px + env(safe-area-inset-bottom));
     min-height: 50px;
     padding: 12px;
   }
-  .whatsapp-float svg {
-    width: 25px;
-    height: 25px;
+  .whatsapp-float span {
+    display: none;
+  }
+  .whatsapp-panel {
+    right: 18px;
+    bottom: calc(85px + env(safe-area-inset-bottom));
   }
   .bag-float {
+    right: 18px;
     bottom: calc(80px + env(safe-area-inset-bottom));
     width: 50px;
     height: 50px;
-  }
-  .toast {
-    bottom: calc(146px + env(safe-area-inset-bottom));
   }
   .whatsapp-float,
   .bag-float {
@@ -3360,14 +3365,29 @@ main .grid + p.fine {
   .floats-away .bag-float {
     transform: translateY(calc(100% + 100px));
   }
+}
+@media (max-width: 1100px) and (prefers-reduced-motion: reduce) {
+  .whatsapp-float,
+  .bag-float {
+    transition: none;
+  }
+}
+/* On phones the "Added" message sits above both buttons, and moves down and up
+   with them. */
+@media (max-width: 750px) {
+  .toast {
+    bottom: calc(146px + env(safe-area-inset-bottom));
+  }
   .floats-away .toast {
     bottom: calc(18px + env(safe-area-inset-bottom));
   }
 }
-@media (max-width: 750px) and (prefers-reduced-motion: reduce) {
-  .whatsapp-float,
-  .bag-float {
-    transition: none;
+@media (max-width: 750px) and (prefers-reduced-motion: no-preference) {
+  .toast {
+    transition:
+      opacity 0.35s,
+      transform 0.5s var(--ease-out),
+      bottom 0.45s var(--ease-out);
   }
 }
 
@@ -3384,10 +3404,6 @@ main .grid + p.fine {
     order: -1;
     width: 100%;
   }
-  /* Tea facts flush with the text above, so their labels stay on one line. */
-  .facts div {
-    padding-inline: 0;
-  }
 }
 
 /* Bigger words on buttons, choices and the price line. */
@@ -3403,13 +3419,76 @@ main .grid + p.fine {
   font-size: 14px;
 }
 
-/* Home on phones: "Malaysia · Small batches" stays clear over the bright rim
-   of the glass. */
+/* Home on phones: the film ends on its own title, "Teasire. A moment to
+   savour.", just where "Malaysia · Small batches" would sit. The film's title
+   has the space to itself there. */
 @media (max-width: 750px) {
   .film-hero .eyebrow {
-    font-weight: 600;
-    text-shadow:
-      0 1px 3px rgba(6, 13, 12, 0.75),
-      0 1px 12px rgba(6, 13, 12, 0.6);
+    display: none;
+  }
+}
+
+/* Blend Studio in narrow columns: the longest name (Chrysanthemum) fits its button
+   with even margins, and breaks onto two lines if the phone's text is larger. */
+#builder-fields .option {
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+@container (max-width: 330px) {
+  #builder-fields .options .option {
+    padding-inline: 4px;
+  }
+}
+@container (min-width: 268.1px) and (max-width: 291px) {
+  #builder-fields .options-main .option,
+  #builder-fields .options-side .option {
+    padding-inline: 2px;
+    font-size: 14px;
+  }
+}
+
+/* The header's Signature Blend menu is solid white, so the film's words don't
+   show through its links. */
+.site-nav .signature-dropdown.glass {
+  background: #fff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Tea pages: a link inside an open section stands clear of the words above. */
+.product-details details > p + .link {
+  display: inline-block;
+  margin-top: 14px;
+}
+
+/* The bag page: "Send my order on WhatsApp" is centred like Copy order under
+   it, and on one line on most phones. */
+#send-request {
+  justify-content: center;
+  text-align: center;
+}
+@media (max-width: 750px) {
+  #send-request {
+    padding-inline: 12px;
+  }
+}
+/* Said when a change withdraws a prepared order; takes no room until then. */
+#order-changed {
+  margin: 12px 0 18px;
+}
+#order-changed:empty {
+  margin: 0;
+}
+
+/* On paper: the page alone, without its floating buttons. */
+@media print {
+  .skip-link,
+  .progress,
+  .whatsapp-float,
+  .bag-float,
+  .whatsapp-panel,
+  .toast,
+  .mobile-menu {
+    display: none !important;
   }
 }

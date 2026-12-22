@@ -35,6 +35,26 @@ jobs:
       - name: Prepare pages
         run: node Teasire-codebase/scripts/prepare-site.mjs
 
+      # Every page waits for the two stylesheets, and about a third of what they
+      # weigh is comments: take those out of the published copies only.
+      - name: Strip comments from the CSS
+        run: |
+          node <<'EOF'
+          const fs = require("node:fs");
+          for (const name of ["site.css", "enhancements.css"]) {
+            const file = "Teasire-codebase/dist/" + name;
+            const css = fs.readFileSync(file, "utf8");
+            // Words in quotes are matched first, and kept as they are.
+            const short = css.replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*[^]*?\*\//g, "$1");
+            // A comment or rule left open: stop rather than publish half a stylesheet.
+            const rules = short.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, "");
+            if (!rules.trim() || rules.includes("/*") || rules.split("{").length !== rules.split("}").length)
+              throw new Error(name + " has a comment or a { } left open");
+            fs.writeFileSync(file, short);
+            console.log(`${name}: ${css.length} to ${short.length} characters`);
+          }
+          EOF
+
       - uses: actions/configure-pages@v6
 
       # Each attempt gets its own artifact name. "Re-run jobs" uploads the site

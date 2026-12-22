@@ -19,8 +19,15 @@ const json = (body, status = 200, headers = {}) =>
 const fail = (message, status = 400, headers) =>
   json({ error: message }, status, headers);
 
-// Keep order records about 13 months, then let them expire.
-const keepFor = 400 * 24 * 60 * 60;
+// Keep paid orders about 13 months, then let them expire. An order never paid
+// goes after 90 days (markPaid keeps it longer once it is paid).
+const day = 24 * 60 * 60,
+  keepFor = 400 * day,
+  unpaidFor = 90 * day;
+
+// Bills made in the Billplz sandbox take no money, so those orders are marked
+// `test` and their references start with "TEST-".
+const testMode = (env) => String(env.BILLPLZ_API).includes("sandbox");
 
 export default {
   async fetch(request, env) {
@@ -43,6 +50,17 @@ export default {
           return fail(
             "Orders can only be placed from the Teasire website.",
             403,
+          );
+        // At most 10 bills a minute from one address (BILL_LIMIT in wrangler.toml).
+        // If the counter itself fails, the order goes ahead.
+        const limit = await env.BILL_LIMIT?.limit({
+          key: request.headers.get("cf-connecting-ip") || "unknown",
+        }).catch(() => null);
+        if (limit?.success === false)
+          return fail(
+            "Too many tries just now, so nothing has been charged. Please wait a minute and try again, or pay by DuitNow QR.",
+            429,
+            cors,
           );
         return await createBill(request, env, url, cors);
       }
@@ -73,6 +91,19 @@ async function prices(env) {
 const cents = (rm) => Math.round(rm * 100);
 const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+// A Blend Studio blend, named as site.js names it: what the customer called it
+// (anything they like), then its recipe, "Sunday — Green tea 70%, Rose 30%".
+const isBlend = (name) => {
+  const cut = name.lastIndexOf("— "),
+    shares = name
+      .slice(cut + 2)
+      .split(", ")
+      .map((part) => Number(part.match(/^.+ (\d+(?:\.\d+)?)%$/)?.[1]));
+  return (
+    cut >= 0 && Math.abs(shares.reduce((sum, n) => sum + n, 0) - 100) < 0.01
+  );
+};
+
 // Check the order and price it. Returns { error } or the order to save.
 export function priceOrder(body, list) {
   const items = Array.isArray(body?.items) ? body.items : [];
@@ -90,7 +121,15 @@ export function priceOrder(body, list) {
     )
       return { error: "Please check the quantities in your bag." };
     const per10 =
-      list.teas.find((t) => t.name === name)?.price ?? list.customBlendPrice;
+      list.teas.find((t) => t.name === name)?.price ??
+      (isBlend(name) ? list.customBlendPrice : null);
+    if (per10 === null)
+      return {
+        error:
+          "“" +
+          name.slice(0, 60) +
+          "” isn’t available any more. Please reload the page, or take it out of your bag.",
+      };
     priced.push({ name, qty: i.qty, price: (per10 * i.qty) / 10 });
   }
   const c = body.customer || {},
@@ -121,12 +160,13 @@ export function priceOrder(body, list) {
   return { items: priced, customer, tea, delivery, total: tea + delivery };
 }
 
-// A short reference the customer and the shop can both quote, e.g. TS-261105-K7QM.
-function orderRef(now = new Date()) {
+// A short reference the customer and the shop can both quote, e.g. TS-261105-K7QM
+// (TEST-261105-K7QM for a sandbox order).
+function orderRef(test, now = new Date()) {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789",
     random = crypto.getRandomValues(new Uint8Array(4));
   return (
-    "TS-" +
+    (test ? "TEST-" : "TS-") +
     now.toISOString().slice(2, 10).replaceAll("-", "") +
     "-" +
     [...random].map((b) => letters[b % letters.length]).join("")
@@ -151,7 +191,8 @@ async function createBill(request, env, url, cors) {
   }
   const order = priceOrder(body, await prices(env));
   if (order.error) return fail(order.error, 400, cors);
-  const ref = orderRef(),
+  const test = testMode(env),
+    ref = orderRef(test),
     summary = order.items.map((i) => i.qty + " × " + i.name).join(", "),
     form = new URLSearchParams({
       collection_id: env.BILLPLZ_COLLECTION_ID,
@@ -173,7 +214,7 @@ async function createBill(request, env, url, cors) {
     });
   const r = await billplz(env, "/bills", { method: "POST", body: form });
   const bill = await r.json().catch(() => ({}));
-  if (!r.ok || !bill.id || !bill.url) {
+  if (!r.ok || !bill?.id || !bill.url) {
     console.error("Billplz refused the bill", r.status, JSON.stringify(bill));
     return fail(
       "Online payment is unavailable right now. Please pay by DuitNow QR.",
@@ -181,38 +222,52 @@ async function createBill(request, env, url, cors) {
       cors,
     );
   }
-  await env.ORDERS.put(
-    "bill:" + bill.id,
-    JSON.stringify({
+  await saveOrder(
+    env,
+    {
       ref,
       billId: bill.id,
+      test,
       status: "pending",
       createdAt: new Date().toISOString(),
       ...order,
-    }),
-    { expirationTtl: keepFor },
+    },
+    unpaidFor,
   );
   return json(
-    { ref, billId: bill.id, total: order.total, url: bill.url },
+    { ref, billId: bill.id, total: order.total, url: bill.url, test },
     200,
     cors,
   );
 }
 
+// The date is also kept beside the record (`metadata`), so listOrders can find
+// the newest orders without opening every one.
+const saveOrder = (env, order, expirationTtl) =>
+  env.ORDERS.put("bill:" + order.billId, JSON.stringify(order), {
+    expirationTtl,
+    metadata: { createdAt: order.createdAt },
+  });
+
+// Records a payment and sends the order's emails. Returns the order and whether
+// an email was tried and failed; null if there is no such order.
 async function markPaid(env, id, paidAt) {
-  const key = "bill:" + id,
-    order = JSON.parse((await env.ORDERS.get(key)) || "null");
+  const order = JSON.parse((await env.ORDERS.get("bill:" + id)) || "null");
   if (!order) return null;
-  const save = () =>
-    env.ORDERS.put(key, JSON.stringify(order), { expirationTtl: keepFor });
   if (order.status !== "paid") {
     order.status = "paid";
     order.paidAt = paidAt || new Date().toISOString();
     // Saved before any email is tried, so an email problem never loses a payment.
-    await save();
+    await saveOrder(env, order, keepFor);
   }
-  if (await sendOrderEmails(env, order)) await save();
-  return order;
+  const { changed, failed } = await sendOrderEmails(env, order);
+  // Cloudflare may refuse a second save within a second. The payment is already
+  // safe, so that is only noted.
+  if (changed)
+    await saveOrder(env, order, keepFor).catch((e) =>
+      console.error("Emails sent but not noted", order.ref, e.message),
+    );
+  return { order, emailFailed: failed };
 }
 
 // One of the site's own settings files, e.g. config/business.json; null if unreadable.
@@ -240,6 +295,7 @@ const esc = (s) =>
 export function orderEmails(order, shop) {
   const c = order.customer,
     details = shop.business || {},
+    testNote = order.test && "This is a test order. No money has been taken.",
     whatsapp = shop.whatsappNumber ? "+" + shop.whatsappNumber : "",
     lines = [
       ...order.items.map((i) => [i.qty + " × " + i.name, rm(i.price)]),
@@ -303,6 +359,7 @@ export function orderEmails(order, shop) {
       replyTo: details.email,
       subject: "Your Teasire order " + order.ref + " is confirmed",
       ...build([
+        testNote,
         "Hi " + c.name + ",",
         "Thank you for your order. We’ve received your payment of " +
           rm(order.total) +
@@ -320,6 +377,7 @@ export function orderEmails(order, shop) {
       replyTo: c.email,
       subject: "New paid order " + order.ref + " · " + rm(order.total),
       ...build([
+        testNote,
         "A new order has been paid online.",
         "Order " + order.ref + " · paid " + order.paidAt,
         lines,
@@ -338,17 +396,17 @@ export function orderEmails(order, shop) {
 //   - "orderEmails": true in the site's config/payments.json, which also shows
 //     the privacy notice's line about these emails, so the two can't drift apart.
 // Which emails went out is kept on the order (`emails`), so each is sent once.
-// Returns true if that record changed.
+// Returns whether that record `changed`, and whether an email was tried and `failed`.
 async function sendOrderEmails(env, order) {
-  const sent = order.emails || {};
-  if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_FROM) return false;
-  if (sent.customer && sent.shop) return false;
+  const sent = order.emails || {},
+    result = { changed: false, failed: false };
+  if (!env.RESEND_API_KEY || !env.ORDER_EMAIL_FROM) return result;
+  if (sent.customer && sent.shop) return result;
   const [settings, shop] = await Promise.all([
     siteConfig(env, "payments"),
     siteConfig(env, "business"),
   ]);
-  if (settings?.orderEmails !== true || !shop) return false;
-  let changed = false;
+  if (settings?.orderEmails !== true || !shop) return result;
   await Promise.all(
     Object.entries(orderEmails(order, shop)).map(async ([kind, mail]) => {
       if (sent[kind] || !mail.to) return;
@@ -374,15 +432,16 @@ async function sendOrderEmails(env, order) {
         });
         if (!r.ok) throw new Error("Resend answered " + r.status);
         sent[kind] = new Date().toISOString();
-        changed = true;
+        result.changed = true;
       } catch (e) {
+        result.failed = true;
         // No addresses or order details in the log.
         console.error("Order email not sent", order.ref, kind, e.message);
       }
     }),
   );
-  if (changed) order.emails = sent;
-  return changed;
+  if (result.changed) order.emails = sent;
+  return result;
 }
 
 // Only what the thank-you screen needs: no names, addresses or contact details.
@@ -391,15 +450,34 @@ async function billStatus(id, env, cors) {
   if (!order) return fail("Order not found.", 404, cors);
   if (order.status !== "paid") {
     const r = await billplz(env, "/bills/" + id),
-      bill = await r.json().catch(() => ({}));
-    if (r.ok && bill.paid === true && bill.amount === cents(order.total))
-      order = (await markPaid(env, id, bill.paid_at)) || order;
-  }
+      bill = await r.json().catch(() => ({})),
+      wrongAmount = bill?.paid === true && bill.amount !== cents(order.total);
+    // Without a clear answer, say so rather than "not paid".
+    if (!r.ok || typeof bill?.paid !== "boolean" || wrongAmount) {
+      console.error(
+        wrongAmount
+          ? "Paid bill does not match its order"
+          : "Billplz could not say whether a bill is paid",
+        id,
+        r.status,
+      );
+      return fail("Couldn’t check the payment.", 502, cors);
+    }
+    if (bill.paid)
+      order = (await markPaid(env, id, bill.paid_at))?.order || order;
+  } else if (
+    !(order.emails?.customer && order.emails?.shop) &&
+    Date.now() - Date.parse(order.createdAt) < day * 1000
+  )
+    // An email that failed is tried again, for a day: as long as Resend
+    // remembers what it has sent, so nobody gets the same email twice.
+    order = (await markPaid(env, id))?.order || order;
   return json(
     {
       ref: order.ref,
       paid: order.status === "paid",
       total: order.total,
+      test: order.test ?? testMode(env),
       // Whether our own confirmation email went out, so the page can say so.
       emailed: Boolean(order.emails?.customer),
     },
@@ -465,9 +543,12 @@ async function callback(request, env) {
     if (
       order &&
       Number(fields.paid_amount ?? fields.amount) === cents(order.total)
-    )
-      await markPaid(env, fields.id, fields.paid_at);
-    else
+    ) {
+      const paid = await markPaid(env, fields.id, fields.paid_at);
+      // The payment is saved, but an answer other than 200 has Billplz send its
+      // message again, and the emails get another try.
+      if (paid?.emailFailed) return fail("Order email not sent", 503);
+    } else
       console.error(
         "Paid bill does not match an order",
         fields.id,
@@ -486,10 +567,20 @@ async function listOrders(request, env) {
     )
   )
     return fail("Unauthorized", 401);
-  const { keys } = await env.ORDERS.list({ prefix: "bill:", limit: 100 }),
-    orders = (await Promise.all(keys.map((k) => env.ORDERS.get(k.name))))
+  // The store lists orders by bill ID, up to 1000 at a time: go through them all,
+  // then open the newest 100. One saved without its date counts as the oldest.
+  const keys = [];
+  let page;
+  do {
+    page = await env.ORDERS.list({ prefix: "bill:", cursor: page?.cursor });
+    keys.push(...page.keys);
+  } while (!page.list_complete);
+  const date = (o) => o?.createdAt || "",
+    newest = (a, b) => date(b).localeCompare(date(a)),
+    latest = keys.sort((a, b) => newest(a.metadata, b.metadata)).slice(0, 100),
+    orders = (await Promise.all(latest.map((k) => env.ORDERS.get(k.name))))
       .filter(Boolean)
       .map((o) => JSON.parse(o))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .sort(newest);
   return json(orders);
 }

@@ -1,5 +1,6 @@
 # Deploys the Billplz payments worker (Teasire-codebase/worker) to Cloudflare.
-# Run it from the Actions tab: "Deploy payments worker" → Run workflow.
+# Run it from the Actions tab: "Deploy payments worker" → Run workflow. It only
+# deploys from main: a run started from another branch is skipped.
 # Needs these repository secrets (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN   Cloudflare API token, "Edit Cloudflare Workers" template
 #   CLOUDFLARE_ACCOUNT_ID  shown on the Cloudflare dashboard
@@ -22,14 +23,19 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:
+        # Named so that a step fails when any command in a "|" chain fails.
+        shell: bash
         working-directory: Teasire-codebase/worker
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      WRANGLER: npx --yes wrangler@4
+      # An exact version, as this tool is handed the payment keys. When moving to
+      # a newer one, pick one that has been out for a couple of weeks.
+      WRANGLER: npx --yes wrangler@4.171.1
     steps:
       - uses: actions/checkout@v7
 
@@ -89,7 +95,8 @@ jobs:
 
       - name: Show the worker address
         run: |
-          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1 || true)
+          [ -n "$url" ] || { echo "::error::No worker address found in the Deploy step's output"; exit 1; }
           echo "Worker address: $url"
           echo "### Payments worker deployed" >> "$GITHUB_STEP_SUMMARY"
           echo "Put this in \`apiUrl\` in \`Teasire-codebase/dist/config/payments.json\`: **$url**" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,45 @@
+# Checks every pull request before it can be merged, as a merge into main goes
+# live at once. It publishes nothing and uses no secrets.
+# One-time setup, so a failed check blocks the merge: repo Settings → Branches →
+# protect main → "Require status checks to pass" → "check".
+name: Check pull request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Teasire-codebase
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Look for slips in the scripts
+        run: |
+          node --check dist/site.js
+          node --check dist/transitions.js
+
+      - name: Prepare pages
+        run: node scripts/prepare-site.mjs
+
+      # Counts new files too (a new tea's page), which "git diff" alone skips.
+      - name: Check the saved pages are up to date
+        run: |
+          git add --intent-to-add .
+          git diff --exit-code --stat || {
+            echo "::error::Run node scripts/prepare-site.mjs and commit the files it changes"
+            exit 1
+          }
+
+      - name: Run the payments worker's tests
+        working-directory: Teasire-codebase/worker
+        run: node --test

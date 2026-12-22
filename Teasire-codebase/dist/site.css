@@ -640,18 +640,6 @@ textarea {
 .product-details h1 {
   font-size: 48px;
 }
-.facts {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
-  margin: 35px 0;
-}
-.facts div {
-  padding: 20px;
-  border-block: 1px solid var(--border);
-  font-size: 10px;
-  color: var(--green);
-}
 details {
   border-bottom: 1px solid var(--border);
   padding: 23px 0;
@@ -1472,18 +1460,6 @@ body:before {
   bottom: 105px;
 }
 @media (max-width: 750px) {
-  .whatsapp-float {
-    right: 18px;
-    bottom: calc(18px + env(safe-area-inset-bottom));
-    padding: 14px;
-  }
-  .whatsapp-float span {
-    display: none;
-  }
-  .whatsapp-float svg {
-    width: 27px;
-    height: 27px;
-  }
   .whatsapp-panel {
     right: 18px;
     bottom: calc(85px + env(safe-area-inset-bottom));
@@ -1552,6 +1528,11 @@ h3 {
 }
 /* Teasire — a spacious, shop-led editorial layout. */
 :root {
+  /* A light site: browsers that darken pages by themselves leave it as it is. */
+  color-scheme: only light;
+  /* The page's side margin: 5%, but no more once the page is at its widest, so
+     the content never gets narrower as the window gets wider. */
+  --side: min(5%, 72px);
   --ivory: #fff;
   --border: #dfe3df;
   --night: #17201d;
@@ -1653,7 +1634,7 @@ body:before,
 }
 .page {
   max-width: 1140px;
-  padding: 65px 5% 85px;
+  padding: 65px var(--side) 85px;
   min-height: 65vh;
 }
 .page-intro {
@@ -1718,7 +1699,7 @@ body:before,
 .section.section {
   max-width: 1140px;
   margin: auto;
-  padding: 80px 5%;
+  padding: 80px var(--side);
 }
 .page-top {
   align-items: center;

@@ -8,7 +8,7 @@ A multi-page static website built with HTML, CSS and browser JavaScript, hosted 
 - `dist/site.css`: base design and styles.
 - `dist/enhancements.css`: accessibility, mobile and shopping improvements, and the page transitions. The shared heading sizes come from three variables near its end: `--type-title` (page titles), `--type-section` (section headings) and `--type-panel` (panel titles), each with a phone size. Headings that keep sizes of their own include Home's film title (`.film-hero h1`); a tea's name on its own page (`.product-details h1`), on its card (`.product h3`), in the bag (`.cart-item h3`) and on the Discovery card (`.spin-body h2`); the Policies page's section headings (`.policy h2`, 30px); and the card titles on Subscriptions and Pricing, which are plain `h3`s (20px).
 - `dist/transitions.js`: the page transitions. Click a tea card and its photo and name fly into the tea's page; going back flies them into the card again. Moving along the menu, the line under it glides to the new item and the page sweeps in from that side; leaving the phone menu, the page rises in. Each new page's opening lines arrive one after another. It runs in Chrome, Edge and Safari; other browsers change page normally.
-- `dist/*.html`: generated page documents, including individual tea pages. Each page's title and description (shown in search results and when its link is shared) are the `<title>` and `<meta name="description">` in its own file: edit them there, and the preparation script keeps them. The tea pages (`tea-*.html`) are the exception: theirs are rebuilt from the tea's `name`, `blend` and `description` in `dist/site.js`. `404.html` is the page shown for an address that doesn't exist.
+- `dist/*.html`: generated page documents, including individual tea pages. Each page's title and description (shown in search results and when its link is shared) are the `<title>` and `<meta name="description">` in its own file: edit them there, and the preparation script keeps them. The tea pages (`tea-*.html`) are the exception: theirs are rebuilt from the tea's `name`, `blend`, `price` and `description` in `dist/site.js`. `404.html` is the page shown for an address that doesn't exist.
 - `dist/assets/`: all photos, the magpie logo and its icons (`teasire-tab-icon.png` for browser tabs and `teasire-touch-icon.png` for phone home screens: the magpie on white, so it shows on dark backgrounds too), the two tea films (the pouring film at the top of the home page, and the osmanthus film and its still further down; both are silent), and DuitNow QR. Each tea photo in `assets/clean/` has smaller `-480` and `-800` copies, which browsers download instead of the full-size original wherever a smaller one is enough. The full-size originals are saved as WebP at quality 82 (method 6).
 - `dist/assets/fonts/`: the site's two typefaces, Lora (with its italic) and Montserrat, as files of its own (both are free to use and share under the SIL Open Font License). `site.css` names them at its top. `lora.woff2`, `lora-italic.woff2` and `montserrat.woff2` hold the letters the site's own words use; the `-latin-ext` and `-vietnamese` files are fetched only when a visitor types a name with such letters (Łucja, Nguyễn). Other alphabets show in the device's own typeface. Until the fonts arrive, the words show in Arial and Times New Roman sized to take the same space (`Montserrat fallback` and `Lora fallback` in `site.css`), so lines don't move when the site's fonts take over. Nothing on the site is loaded from another company's servers.
 - `dist/assets/share/`: the wide picture shown when a page's link is shared on WhatsApp or social media: one per tea, and `teasire.jpg` (three teas side by side) for every other page.
@@ -39,7 +39,7 @@ Edit `dist/site.js` and the CSS files. After content edits, run:
 node scripts/prepare-site.mjs
 ```
 
-Pages show the HTML this script saves, and the browser doesn't redraw them, so always run it after changing `site.js` (the deploy runs it automatically). The script also links each stylesheet and script with a `?v=` code made from its contents, so after a deploy no browser pairs a new page with an old file it kept; run it after changing a CSS file too. The preparation script requires Node.js 22 or later. When changing domains, update the `origin` value in the script before regenerating pages.
+Pages show the HTML this script saves, and the browser doesn't redraw them, so always run it after changing `site.js` (the deploy runs it automatically). The script also links each stylesheet and script with a `?v=` code made from its contents, so after a deploy no browser pairs a new page with an old file it kept; run it after changing a CSS file too. If it finds a mistake (a slip in `site.js`, `transitions.js` or a settings file, say), it stops and says what to fix, and a deploy leaves the live site as it was. The preparation script requires Node.js 22 or later. When changing domains, update the `origin` value in the script before regenerating pages.
 
 Keep the code formatted so pull request diffs stay readable:
 
@@ -64,6 +64,7 @@ The payments worker charges from `config/prices.json`, which the preparation scr
 ### Business details and shop policies
 
 - Business details live in `dist/config/business.json` under `business`: `registeredName`, `registrationNumber` (SSM), `email`, `address`, and full `https://` links for `instagram`, `facebook` and `tiktok`. Empty values are hidden. The footer of every page shows "Teasire is operated by" the registered name with its SSM number, then the WhatsApp number (`whatsappNumber`); the Contact section of the Policies page shows the WhatsApp number, email and address. The WhatsApp button's panel on every page and the bag page's Touch ’n Go / DuitNow QR card (from `touchNGo`: `enabled`, `merchantName`, `qrImage` and `paymentLink`) are also set from this file. The preparation script writes all of these into each page's HTML, so visitors see them from the first moment, and a page written this way doesn't fetch the file again (only an older copy of a page does, to fill them in): run the script after changing the file (the deploy runs it too). The card shows the QR only with `enabled` and `merchantName` set, and a `qrImage` under `assets/` (named with letters, digits, `-`, `_` and `.` only, no spaces) or a `paymentLink` starting `https://payment.tngdigital.com.my/` or `https://pay.tngdigital.com.my/`; otherwise it says "Not active yet". The script stops if the `qrImage` file is missing, and warns if its name can't be used.
+- Write `whatsappNumber` with the country code first and no 0 in front: 012-345 6789 is `60123456789`. The script stops if the number, or `email`, can't be used; leave either empty to hide it.
 - The privacy text describes what the site really does, so change the two together: parts marked `online-only` show only while online payment is on (or in test mode), and `email-only` only while order emails are on. If you add a service that receives customers' details (analytics, another payment or email provider), add it to the privacy text in the same change.
 - Search engines get each tea's name, photo, price and availability, and the shop's details on the home page, from hidden notes the preparation script writes into the pages (`teaData` and `shopData` in `scripts/prepare-site.mjs`). They follow `site.js` and `business.json` automatically. Every tea is listed as in stock.
 - The delivery, returns, cancellation, terms and privacy text is in the `policies()` function in `dist/site.js`, with delivery fees in `deliveryFees` near the prices. The current text is a draft written as a placeholder: check every point matches how the shop runs. The packing and courier times are worded once, in `packingText` and `courierText` near the prices: the Policies page and the bag page's "What happens next" line both use them. The links at the top of the Policies page are written out in `policies()`: when you add a section, add its link there too (pointing at the section's `id`).
@@ -72,9 +73,9 @@ The payments worker charges from `config/prices.json`, which the preparation scr
 
 Once it is switched on, customers can pay by FPX online banking, card or eWallet through [Billplz](https://www.billplz.com). DuitNow QR and WhatsApp keep working alongside it. Online payment stays hidden until `enabled` is `true` in `dist/config/payments.json`.
 
-How it works: the checkout page sends the bag and delivery details to the worker in `worker/`. The worker prices the order from `config/prices.json` (never from the browser), creates a Billplz bill with an order reference such as `TS-261105-K7QM`, and sends the customer to Billplz to pay. Billplz then tells the worker the bill is paid (the message is checked with the X Signature key) and brings the customer back to the checkout page, which shows the result, empties the bag and offers a WhatsApp message with the full order. Every order is kept in Cloudflare KV for about 13 months.
+How it works: the checkout page sends the bag and delivery details to the worker in `worker/`. The worker prices the order from `config/prices.json` (never from the browser), creates a Billplz bill with an order reference such as `TS-261105-K7QM`, and sends the customer to Billplz to pay. Billplz then tells the worker the bill is paid (the message is checked with the X Signature key) and brings the customer back to the checkout page, which shows the result, empties the bag and offers a WhatsApp message with the full order. Paid orders are kept in Cloudflare KV for about 13 months, and orders never paid for 90 days. The worker takes at most 10 orders a minute from one internet address (`BILL_LIMIT` in `worker/wrangler.toml`), and only teas in the price list and blends from the Blend Studio.
 
-Easiest setup, no terminal: add the repository secrets listed at the top of `.github/workflows/deploy-payments.yml`, then go to Actions → "Deploy payments worker" → Run workflow. It creates the order store, deploys the worker, sets its secrets and shows the worker address in the run summary. Then do step 5 and step 6 below. A new Cloudflare account must first pick its `workers.dev` subdomain: open Workers & Pages in the Cloudflare dashboard once.
+Easiest setup, no terminal: add the repository secrets listed at the top of `.github/workflows/deploy-payments.yml`, then go to Actions → "Deploy payments worker" → Run workflow. It only deploys what is on `main`, so merge changes to `worker/` first; a run from another branch is skipped. It creates the order store, deploys the worker, sets its secrets and shows the worker address in the run summary. Put that address in `apiUrl` in `dist/config/payments.json`, then do steps 6 and 7 below. A new Cloudflare account must first pick its `workers.dev` subdomain: open Workers & Pages in the Cloudflare dashboard once.
 
 Or set it up from your own computer (Node.js 22 or later, run from `worker/`):
 
@@ -91,8 +92,9 @@ Or set it up from your own computer (Node.js 22 or later, run from `worker/`):
    npx wrangler@4 secret put BILLPLZ_X_SIGNATURE
    npx wrangler@4 secret put ADMIN_TOKEN
    ```
-5. Deploy with `npm run deploy`. Put the `https://….workers.dev` address it prints in `apiUrl` in `dist/config/payments.json`, and set `enabled` to `true`.
-6. Pay a test order with the sandbox. While `enabled` is `false`, online payment shows only to you: open `checkout.html?testpay=1` (it stays on until the tab is closed or you open `?testpay=0`). When it works, change `BILLPLZ_API` in `wrangler.toml` to `https://www.billplz.com`, replace the secrets and collection ID with the live ones, and deploy again.
+5. Deploy with `npm run deploy`. Put the `https://….workers.dev` address it prints in `apiUrl` in `dist/config/payments.json`. Leave `enabled` as `false` for now.
+6. Pay a test order with the sandbox. While `enabled` is `false`, online payment shows only to you: open `checkout.html?testpay=1` (it stays on until the tab is closed or you open `?testpay=0`). Sandbox orders take no money: their references start with `TEST-` instead of `TS-`, and they are marked `"test": true` in `/orders`.
+7. When it works, go live, in this order: change `BILLPLZ_API` in `wrangler.toml` to `https://www.billplz.com`, replace the collection ID and the secrets with the live ones, and deploy the worker again. Only then set `enabled` to `true` in `dist/config/payments.json` and publish the site. The preparation script stops if `enabled` is `true` while `wrangler.toml` still names the sandbox.
 
 To see recent orders with names, addresses and payment status:
 
@@ -100,7 +102,7 @@ To see recent orders with names, addresses and payment status:
 curl -H "Authorization: Bearer YOUR_ADMIN_TOKEN" https://YOUR-WORKER.workers.dev/orders
 ```
 
-Paid bills also appear in the Billplz dashboard, with the order reference and delivery address on each one. If you move the site to another domain, update `SITE_URL` in `wrangler.toml` too. While online payment is off, the bag page doesn't show its "Online banking, card & eWallet" row, and the email box is optional; once it is on, the row appears by itself and an email is required (Billplz sends its receipt there). Once online payment is on, also update the FAQ's "Card checkout is not active yet" in `site.js` ("Can I pay by card?" in `about()`), and if you like, the tea pages' "Order on WhatsApp and pay by DuitNow QR." under "Delivery & payment" in `product()`.
+Paid bills also appear in the Billplz dashboard, with the order reference and delivery address on each one. If you move the site to another domain, update `SITE_URL` in `wrangler.toml` too. While online payment is off, the bag page doesn't show its "Online banking, card & eWallet" row, and the email box is optional; once it is on, the row appears by itself and an email is required (Billplz sends its receipt there). Once online payment is on, also update the FAQ's answer to "Can I pay by card?" in `about()` in `site.js` ("Not at the moment. Send your order on WhatsApp from your bag, then pay the total by DuitNow QR and send us the receipt."), and if you like, the tea pages' "Order on WhatsApp and pay by DuitNow QR." under "Delivery & payment" in `product()`.
 
 #### Order emails
 
@@ -110,7 +112,7 @@ When an order is paid online, the worker can email the customer a confirmation (
 2. Create a Resend API key and add it as the repository secret `RESEND_API_KEY` (or `npx wrangler@4 secret put RESEND_API_KEY`), then deploy the worker again.
 3. Set `"orderEmails": true` in `dist/config/payments.json`. The worker reads this switch from the published site, and the same switch shows the privacy notice's line about Resend, so emails are never sent without the notice saying so.
 
-The shop's notice goes to `business.email` in `dist/config/business.json`; replying to it writes to the customer. Each email is sent once per order, and which ones went out is recorded on the order (`emails`) in `/orders`. If Resend can't be reached the payment is still recorded; the emails are tried again if Billplz repeats its message.
+The shop's notice goes to `business.email` in `dist/config/business.json`; replying to it writes to the customer. Each email is sent once per order, and which ones went out is recorded on the order (`emails`) in `/orders`. If an email can't be sent, the payment is still recorded. The email is tried again when Billplz repeats its message (the worker's answer asks it to), and when the customer comes back to the bag page from paying, for a day after the order.
 
 Run the worker's tests with `npm test` in `worker/`.
 
@@ -133,6 +135,16 @@ The preparation script stops with an error if a photo's copies are missing, so a
 
 The picture for sharing is a wide band cut from the photo, around the cup. If it cuts a new photo badly, set where its middle should sit in `SHARE_MIDDLE` in `scripts/make-photo-sizes.py`, delete the picture from `dist/assets/share/` and run the script again.
 
+### Remove a tea
+
+1. Delete its entry from the `teas` list in `dist/site.js`, its `id` from any `moods`, and any line for it in `formerNames`.
+2. Delete its page, `dist/tea-<id>.html`. The preparation script stops until you do, so an old page never stays online.
+3. Run `node scripts/prepare-site.mjs`. Old links to the tea then show the "Page not found" page, and a bag that still holds it leaves it out and says so.
+
+### Rename a tea
+
+Change its `name` in `dist/site.js` and keep its `id`, so its page keeps its address. Then add the old name to `formerNames` in the same file, with the tea's `id` (`"Old Name": "oolong-rose"`): bags saved before the change follow the new name. Without that line, the tea drops out of those bags.
+
 ### The tea wheel (Discovery page)
 
 On the Discovery page (`discover.html`), visitors choose a mood and spin a wheel of the teas that suit it. Wherever the wheel stops, 10 teabags of that tea go straight into the bag, and a card pops up with the tea's photo and description, Undo, and a link to the bag. "Surprise me" spins all the teas. Names on the lower half of the wheel are turned the right way up, and once the wheel stops they turn again to read upright where they now sit.
@@ -143,14 +155,14 @@ The moods are the `moods` list in `dist/site.js`: each has a `chip` (its button)
 
 Three pages are hidden until they are ready: Aroma Bags (`aroma.html`), Subscriptions (`subscriptions.html`) and Gifts (`gifts.html`). They are left out of the menus, the sitemap and search results, but their addresses still open them, for previewing.
 
-To bring one back, take its file off the `noindex` list in `scripts/prepare-site.mjs` and run the script. For Aroma Bags or Subscriptions, also add it to `navItems` in `dist/site.js` (`["aroma.html", "Aroma Bags"]` or `["subscriptions.html", "Subscription"]`, in the place it should take in the menu), and its key (`"aroma"` or `"subscriptions"`) to `ORDER` in `dist/transitions.js` at the same place, so changing page sweeps the right way. Gifts had no place in the menu: link to it from wherever it should be found.
+To bring one back, take its file off the `noindex` list in `scripts/prepare-site.mjs` and run the script. For Aroma Bags or Subscriptions, also add it to `navItems` in `dist/site.js` (`["aroma.html", "Aroma Bags"]` or `["subscriptions.html", "Subscription"]`, in the place it should take in the menu), and its key (`"aroma"` or `"subscriptions"`) to `ORDER` in `dist/transitions.js` at the same place, so changing page sweeps the right way. Gifts had no place in the menu: link to it from wherever it should be found. When Subscriptions returns, put its question ("Are subscriptions available?") back in the FAQ in `about()` too, with an answer for customers.
 
 ### The pouring film
 
 At the top of the home page, tea pours over ice in a silent 10-second film (`dist/assets/teasire-pouring-film.mp4`). Three stills go with it:
 
 - `teasire-pouring-first.webp`: the film's first frame. It shows until the film plays, and the film fades in over it, so the change can't be seen. The home page asks for it before anything else.
-- `teasire-pouring-poster.jpg`: the warm mid-pour photo, shown instead to visitors who prefer less motion or whose browser won't start films by itself (an iPhone in Low Power Mode).
+- `teasire-pouring-poster.jpg`: the warm mid-pour photo, shown instead to visitors who prefer less motion, have Data Saver on, or whose browser won't start films by itself (an iPhone in Low Power Mode).
 - `teasire-pouring-glow.jpg`: a tiny copy of the poster, blurred into the glow behind the film on computers.
 
 If you replace the film, save it small (silent, about 1.1 MB), then remake the first still from it, and the glow from the poster (needs ffmpeg, and Python with Pillow). Put the new film at `new-film.mp4` first:
@@ -162,11 +174,11 @@ python -c "from PIL import Image; Image.open('first.png').convert('RGB').save('d
 python -c "from PIL import Image; Image.open('dist/assets/teasire-pouring-poster.jpg').resize((72, 128)).save('dist/assets/teasire-pouring-glow.jpg', quality=72)"
 ```
 
-Then delete `first.png` and `new-film.mp4`. Visitors who prefer less motion see the poster and don't download the film unless they tap it. For a new poster, save a frame from the middle of the film as `teasire-pouring-poster.jpg` (720 × 1280) before the last command.
+Then delete `first.png` and `new-film.mp4`. Visitors who prefer less motion or have Data Saver on see the poster and don't download the film unless they tap it. For a new poster, save a frame from the middle of the film as `teasire-pouring-poster.jpg` (720 × 1280) before the last command.
 
 ### The osmanthus film
 
-On the home page, beside "Nothing to rush", osmanthus blossoms drift down into a glass of tea in a silent 9-second loop (`dist/assets/teasire-osmanthus-film.mp4`, about 0.7 MB, made with Runway from the osmanthus oolong photo). It plays while it is on screen and only downloads then; tapping it plays or pauses it. Until it plays, and for visitors who prefer less motion, a still of its first frame shows instead (`dist/assets/teasire-osmanthus-still.webp`, with a `-480` copy for phones), so the change from still to film can't be seen.
+On the home page, beside "Nothing to rush", osmanthus blossoms drift down into a glass of tea in a silent 9-second loop (`dist/assets/teasire-osmanthus-film.mp4`, about 0.7 MB, made with Runway from the osmanthus oolong photo). It plays while it is on screen and only downloads then; tapping it plays or pauses it. Until it plays, and for visitors who prefer less motion or have Data Saver on, a still of its first frame shows instead (`dist/assets/teasire-osmanthus-still.webp`, with a `-480` copy for phones), so the change from still to film can't be seen.
 
 To use a new film, for example another one from Runway (portrait, with a still camera), run this with the path of the video (needs Python with Pillow: `pip install Pillow`, and ffmpeg):
 
@@ -178,21 +190,22 @@ It replaces the film and the still together. It makes the film loop smoothly by 
 
 ## Publish changes
 
-Every change merged into `main` goes live automatically. The `Deploy website` workflow in `.github/workflows/deploy-pages.yml` runs the preparation script and publishes `dist/` to GitHub Pages, usually within a couple of minutes.
+Every change merged into `main` goes live automatically. The `Deploy website` workflow in `.github/workflows/deploy-pages.yml` runs the preparation script and publishes `dist/` to GitHub Pages, usually within a couple of minutes. The published CSS files go out without their comments, so pages show sooner; the ones here keep them.
 
 To make a change:
 
 1. Create a branch, edit the files, and preview locally.
 2. Commit, push the branch, and open a pull request into `main`.
-3. Once the pull request is reviewed and merged, the site updates. Progress shows in the repository's **Actions** tab.
+3. Wait for the pull request's "check" to go green (`.github/workflows/check.yml`). It looks for slips in the scripts, runs the preparation script, makes sure the pages it writes are in the pull request, and runs the payments worker's tests. If the pages are out of date, run `node scripts/prepare-site.mjs` and commit what changes.
+4. Once the pull request is reviewed and merged, the site updates. Progress shows in the repository's **Actions** tab.
 
-One-time setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**.
+One-time setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. To stop a pull request being merged while its check is red, protect `main` under **Settings → Branches** and require the status check named `check`.
 
 ## Payments and data
 
-Visitors send their order, with prices and a total, to Teasire on WhatsApp. Each prepared order starts with "Teasire order" and an order number such as `WA-261114-K7QM`, which the receipt message repeats; Blend Studio blends are marked as custom blends in it. The order number is worked out from the order and the date in the visitor's browser, and nothing is stored. Customers pay by DuitNow QR when they order; we check each payment by hand before confirming the order. Card checkout and automatic billing are not connected. The cart and saved blends are held in the visitor's browser, not a server database. The phone number must have 9 to 15 digits; the email is optional while online payment is off.
+Visitors send their order, with prices and a total, to Teasire on WhatsApp. Each prepared order starts with "Teasire order" and an order number such as `WA-261114-K7QM`, which the receipt message repeats; Blend Studio blends are marked as custom blends in it. The order number is worked out from the order and the date in the visitor's browser, and nothing is stored. Customers pay by DuitNow QR when they order; we check each payment by hand before confirming the order. Card checkout and automatic billing are not connected. The cart and saved blends are held in the visitor's browser, not a server database. What the customer types under "Your details" is kept in that browser tab (`sessionStorage`, as `teasire-details`) until the tab closes, so adding another tea doesn't lose it. The phone number must have 9 to 15 digits and the address a 5-digit postcode; the email is optional while online payment is off.
 
-On phones, the round WhatsApp and bag buttons slip away below the screen while the page is scrolled down, and come back when it is scrolled up, at the foot of the page, or when the keyboard reaches them. Every page asks for the two main font files (`lora.woff2` and `montserrat.woff2`) straight away, so the text rarely changes typeface after it appears.
+On phones and tablets, the round WhatsApp and bag buttons slip away below the screen while the page is scrolled down, and come back when it is scrolled up, at the foot of the page, or when the keyboard reaches them. Every page asks for the two main font files (`lora.woff2` and `montserrat.woff2`) straight away, so the text rarely changes typeface after it appears.
 
 ## Audit improvements
 
