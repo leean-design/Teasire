@@ -297,6 +297,7 @@ textarea {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
   gap: 32px;
 }
+/* The bag stays in view beside the form (site.js moves a tall one). */
 .checkout-layout > aside {
   position: sticky;
   top: 30px;
@@ -388,9 +389,6 @@ textarea {
 }
 .footer-links {
   font-size: 12px;
-}
-.footer-links > a {
-  min-height: 44px;
 }
 .footer-bottom {
   font-size: 11px;
@@ -2301,13 +2299,9 @@ body:has(#whatsapp-panel:not(.hidden)) .bag-float {
 .toast.show a {
   pointer-events: auto;
 }
-@media (max-width: 899px) {
-  /* Home's opening: the line about what is sold ends short of the bag button,
-     and both buttons end short of the round buttons, which sit beside one or
-     the other depending on the screen's height. */
-  .has-bag .film-hero-note {
-    padding-right: 64px;
-  }
+@media (max-width: 750px) {
+  /* Home's opening: both buttons end short of the round WhatsApp button, which
+     sits beside one or the other depending on the screen's height. */
   .film-hero-actions .button {
     margin-right: 66px;
   }
@@ -2700,15 +2694,23 @@ b {
     row-gap: 24px;
   }
 }
-/* A shared tea link opens on the tea's photo with its name, ingredients and
-   notes under it, and on most phones its price too. The photo keeps the full
-   width and gives up height on shorter screens (up to its usual 3:4 on tall
-   ones), so the name ends just above the round bag button. Very short screens
-   keep the full photo, with the name below it. */
+/* A shared tea link opens on the tea's photo with its name, its line,
+   ingredients, notes and, on most phones, its price under it. So the lines sit
+   a little closer together on phones, and the photo, always the full width,
+   gives up height on shorter screens (up to its usual 3:4 on tall ones). Very
+   short screens keep the full photo, with the name below it. */
+@media (max-width: 750px) {
+  .product-details > .eyebrow {
+    margin-bottom: 14px;
+  }
+  .product-details .tea-notes {
+    margin-bottom: 18px;
+  }
+}
 @media (max-width: 750px) and (min-height: 640px) {
   .detail-image img {
-    height: min(117vw, calc(100vh - 435px));
-    height: min(117vw, calc(100svh - 435px));
+    height: min(117vw, calc(100vh - 460px));
+    height: min(117vw, calc(100svh - 460px));
   }
 }
 
@@ -3228,6 +3230,10 @@ html:not(.has-bag) .pay-card > h3 {
     color: HighlightText;
     border-color: Highlight;
   }
+  /* The Blend Studio's slim bar: an edge in place of its shadow. */
+  .blend-bar {
+    border-bottom: 1px solid CanvasText;
+  }
 }
 
 /* Keyboard focus stops clear of the round WhatsApp button (and the bag button
@@ -3521,6 +3527,13 @@ main .grid + p.fine {
   margin-bottom: 16px;
   font-size: 19px;
 }
+/* On phones it keeps to one line, like the name (site.css). */
+@media (max-width: 750px) {
+  .product-details .tea-line {
+    margin-bottom: 10px;
+    font-size: clamp(17px, 4.6vw, 19px);
+  }
+}
 .spin-body .tea-line {
   margin-bottom: 10px;
   font-size: 17px;
@@ -3547,6 +3560,16 @@ main .grid + p.fine {
   margin-top: 16px;
 }
 
+/* The links under the bag's total, each on one line. */
+.bag-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+}
+.bag-links .link {
+  white-space: nowrap;
+}
+
 /* The bag page, after an order: "Empty my bag" under the steps, the last order
    under an empty bag, and the note about an order still in the bag. */
 .order-done {
@@ -3569,7 +3592,7 @@ main .grid + p.fine {
   margin-top: 22px;
 }
 .sent-note {
-  margin: 0 0 26px;
+  margin: 24px 0 8px;
 }
 .sent-note p {
   margin: 0 0 14px;
