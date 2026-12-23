@@ -3592,7 +3592,7 @@ main .grid + p.fine {
   margin-top: 22px;
 }
 .sent-note {
-  margin: 24px 0 8px;
+  margin: 28px 0 0;
 }
 .sent-note p {
   margin: 0 0 14px;

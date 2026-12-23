@@ -376,7 +376,8 @@ function lastOrder() {
   try {
     const kept = JSON.parse(localStorage.getItem("teasire-last-order")),
       items = bagItems(kept.items).filter(stillSold);
-    return items.length && Number.isFinite(kept.at) ? { ...kept, items } : null;
+    if (typeof kept.ref !== "string" || !Number.isFinite(kept.at)) return null;
+    return items.length ? { ...kept, items } : null;
   } catch {
     return null;
   }
@@ -1499,7 +1500,7 @@ function checkout() {
     .map((zone) => `<option value="${zone}">${zone}</option>`)
     .join(
       "",
-    )}</select></label></div><label class="field">Delivery address *<textarea id="customer-address" autocomplete="street-address" maxlength="300" rows="3" placeholder="House or unit number, street, postcode and town" required></textarea></label><label class="field">Anything you’d like us to know?<textarea id="customer-notes" maxlength="1000" rows="3" placeholder="Taste preferences or gifting requests…"></textarea></label><p class="fine">Your details stay in this browser tab until you close it. They leave it only when you choose to <span class="online-only hidden">pay online, </span>open WhatsApp or copy your order.</p><p class="order-total" id="order-total"></p><button class="button" id="prepare" type="submit" disabled>Prepare your order</button></form><section class="pay-card" id="pay-card" aria-labelledby="pay-title"><h3 id="pay-title" aria-level="2">How to pay</h3><p class="fine" id="order-changed" role="status"></p><p class="fine online-only hidden">Pay online by FPX online banking, card or eWallet in one step. Or pay by DuitNow QR:</p><div id="order-review" class="pay-summary hidden" role="group" aria-label="Your order" tabindex="-1"><p class="pay-ref"><span class="eyebrow">YOUR ORDER</span><strong id="order-ref"></strong></p><div class="pay-amount"><span class="eyebrow">AMOUNT TO PAY</span><strong id="pay-amount"></strong><button class="button secondary" id="copy-amount" type="button" aria-label="Copy amount">Copy<span> amount</span></button></div><p class="fine">Includes delivery. We receive your order once you press send in WhatsApp<span class="online-only hidden"> or pay online</span>.</p><p class="fine" id="next-step"></p><button class="button full hidden" id="pay-online" type="button">Pay online ↗</button><p id="pay-status" role="status" class="fine"></p></div><ol class="order-steps"><li><p>Send your order on WhatsApp.</p><div class="step-tools"><div class="request-actions"><a id="send-request" class="button hidden" target="_blank" rel="noopener noreferrer">Send my order on WhatsApp ↗</a><button class="button secondary" id="copy-request" type="button">Copy order</button></div><p id="copy-status" role="status" class="fine"></p><details class="order-message"><summary>See the message</summary><label class="field">Your order, as it will be sent<textarea id="request-text" readonly rows="10"></textarea></label></details></div></li><li><p>Pay <span id="step-amount">the total</span> with the DuitNow\u00a0QR below, using ${touchNGo} or any banking app.</p><details class="tng-payment"><summary><span class="tng-payment-name"><span class="tng-mark" aria-hidden="true">TNG</span><span>${touchNGo} / DuitNow QR</span></span><span class="tng-status" id="tng-status">${pagePay.status}</span></summary><div class="tng-content"><p class="fine" id="tng-description">${pagePay.note}</p><div id="tng-ready"${pagePay.ready ? "" : ' class="hidden"'}><p id="tng-merchant" class="fine">${esc(pagePay.recipient)}</p><img id="tng-qr"${pagePay.qr ? ` src="${esc(pagePay.qr)}"` : ' class="hidden"'} alt="${esc(pagePay.qrAlt)}" width="827" height="1280" loading="lazy"><a id="tng-download" class="button secondary full${pagePay.qr ? "" : " hidden"}"${pagePay.qr ? ` href="${esc(pagePay.qr)}"` : ""} download="Teasire-DuitNow-QR.png">Save QR image ↓</a><a id="tng-open" class="button full${pagePay.link ? "" : " hidden"}"${pagePay.link ? ` href="${esc(pagePay.link)}"` : ""} target="_blank" rel="noopener noreferrer">Open payment link ↗</a><p class="fine">Use your banking or eWallet app to scan the QR. Paying on this phone? Save the QR (on iPhone, press and hold it and choose Save to Photos), then open it from your app’s scanner. Pay the exact total from your order and check the recipient name before confirming.</p><p class="fine">Payments are checked manually. Preparing an order or viewing this QR does not confirm payment.</p></div></div></details></li><li><p>Send your receipt in the same WhatsApp chat. We’ll confirm and pack your order.</p><div class="step-tools"><a id="tng-receipt" class="link${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.receiptLink)}"` : ""} target="_blank" rel="noopener noreferrer">Share your receipt on WhatsApp ↗</a></div></li></ol><p class="fine what-next"><strong>What happens next.</strong> We confirm on WhatsApp once we’ve checked your payment. ${wholeRanges(packingText)} ${wholeRanges(courierText)} We send your tracking number on WhatsApp.</p><div class="order-done hidden" id="order-done"><p><strong>All done?</strong> Once your order is sent and paid, empty your bag so it’s ready for next time.</p><button class="button secondary" id="empty-bag" type="button">Empty my bag</button></div><details class="card-availability online-only hidden"><summary><span>Online banking, card & eWallet</span><span class="tng-status" id="online-status">NOT ACTIVE YET</span></summary><div class="payment-option"><span>FPX · Credit / debit card · eWallet</span></div><p class="fine" id="online-description">Online payment is being set up. Please pay by DuitNow QR for now.</p><p class="fine">Online payments are made on Billplz’s secure page. No card or bank details are entered on this site.</p></details></section></div><aside class="panel glass"><span class="eyebrow">IN YOUR BAG</span><h3 aria-level="2" id="bag-title" tabindex="-1">Your tea selection</h3><div id="checkout-items">${emptyBag}</div><div class="notice sent-note hidden" id="sent-note"><p id="sent-text"></p><button class="button secondary full" id="take-out-order" type="button">Take it out</button></div><p class="visually-hidden" id="bag-status" role="status"></p><div id="checkout-totals"></div></aside></div></div>`;
+    )}</select></label></div><label class="field">Delivery address *<textarea id="customer-address" autocomplete="street-address" maxlength="300" rows="3" placeholder="House or unit number, street, postcode and town" required></textarea></label><label class="field">Anything you’d like us to know?<textarea id="customer-notes" maxlength="1000" rows="3" placeholder="Taste preferences or gifting requests…"></textarea></label><p class="fine">Your details stay in this browser tab until you close it. They leave it only when you choose to <span class="online-only hidden">pay online, </span>open WhatsApp or copy your order.</p><p class="order-total" id="order-total"></p><button class="button" id="prepare" type="submit" disabled>Prepare your order</button></form><section class="pay-card" id="pay-card" aria-labelledby="pay-title"><h3 id="pay-title" aria-level="2">How to pay</h3><p class="fine" id="order-changed" role="status"></p><p class="fine online-only hidden">Pay online by FPX online banking, card or eWallet in one step. Or pay by DuitNow QR:</p><div id="order-review" class="pay-summary hidden" role="group" aria-label="Your order" tabindex="-1"><p class="pay-ref"><span class="eyebrow">YOUR ORDER</span><strong id="order-ref"></strong></p><div class="pay-amount"><span class="eyebrow">AMOUNT TO PAY</span><strong id="pay-amount"></strong><button class="button secondary" id="copy-amount" type="button" aria-label="Copy amount">Copy<span> amount</span></button></div><p class="fine">Includes delivery. We receive your order once you press send in WhatsApp<span class="online-only hidden"> or pay online</span>.</p><p class="fine" id="next-step"></p><button class="button full hidden" id="pay-online" type="button">Pay online ↗</button><p id="pay-status" role="status" class="fine"></p></div><ol class="order-steps"><li><p>Send your order on WhatsApp.</p><div class="step-tools"><div class="request-actions"><a id="send-request" class="button hidden" target="_blank" rel="noopener noreferrer">Send my order on WhatsApp ↗</a><button class="button secondary" id="copy-request" type="button">Copy order</button></div><p id="copy-status" role="status" class="fine"></p><details class="order-message"><summary>See the message</summary><label class="field">Your order, as it will be sent<textarea id="request-text" readonly rows="10"></textarea></label></details></div></li><li><p>Pay <span id="step-amount">the total</span> with the DuitNow\u00a0QR below, using ${touchNGo} or any banking app.</p><details class="tng-payment"><summary><span class="tng-payment-name"><span class="tng-mark" aria-hidden="true">TNG</span><span>${touchNGo} / DuitNow QR</span></span><span class="tng-status" id="tng-status">${pagePay.status}</span></summary><div class="tng-content"><p class="fine" id="tng-description">${pagePay.note}</p><div id="tng-ready"${pagePay.ready ? "" : ' class="hidden"'}><p id="tng-merchant" class="fine">${esc(pagePay.recipient)}</p><img id="tng-qr"${pagePay.qr ? ` src="${esc(pagePay.qr)}"` : ' class="hidden"'} alt="${esc(pagePay.qrAlt)}" width="827" height="1280" loading="lazy"><a id="tng-download" class="button secondary full${pagePay.qr ? "" : " hidden"}"${pagePay.qr ? ` href="${esc(pagePay.qr)}"` : ""} download="Teasire-DuitNow-QR.png">Save QR image ↓</a><a id="tng-open" class="button full${pagePay.link ? "" : " hidden"}"${pagePay.link ? ` href="${esc(pagePay.link)}"` : ""} target="_blank" rel="noopener noreferrer">Open payment link ↗</a><p class="fine">Use your banking or eWallet app to scan the QR. Paying on this phone? Save the QR (on iPhone, press and hold it and choose Save to Photos), then open it from your app’s scanner. Pay the exact total from your order and check the recipient name before confirming.</p><p class="fine">Payments are checked manually. Preparing an order or viewing this QR does not confirm payment.</p></div></div></details></li><li><p>Send your receipt in the same WhatsApp chat. We’ll confirm and pack your order.</p><div class="step-tools"><a id="tng-receipt" class="link${pagePay.phone ? "" : " hidden"}"${pagePay.phone ? ` href="${esc(pagePay.receiptLink)}"` : ""} target="_blank" rel="noopener noreferrer">Share your receipt on WhatsApp ↗</a></div></li></ol><p class="fine what-next"><strong>What happens next.</strong> We confirm on WhatsApp once we’ve checked your payment. ${wholeRanges(packingText)} ${wholeRanges(courierText)} We send your tracking number on WhatsApp.</p><div class="order-done hidden" id="order-done"><p><strong>All done?</strong> Once your order is sent and paid, empty your bag so it’s ready for next time.</p><button class="button secondary" id="empty-bag" type="button">Empty my bag</button></div><details class="card-availability online-only hidden"><summary><span>Online banking, card & eWallet</span><span class="tng-status" id="online-status">NOT ACTIVE YET</span></summary><div class="payment-option"><span>FPX · Credit / debit card · eWallet</span></div><p class="fine" id="online-description">Online payment is being set up. Please pay by DuitNow QR for now.</p><p class="fine">Online payments are made on Billplz’s secure page. No card or bank details are entered on this site.</p></details></section></div><aside class="panel glass"><span class="eyebrow">IN YOUR BAG</span><h3 aria-level="2" id="bag-title" tabindex="-1">Your tea selection</h3><div id="checkout-items">${emptyBag}</div><p class="visually-hidden" id="bag-status" role="status"></p><div id="checkout-totals"></div><div class="notice sent-note hidden" id="sent-note"><p id="sent-text"></p><button class="button secondary full" id="take-out-order" type="button">Take it out</button></div></aside></div></div>`;
 }
 // Tea total, delivery for the chosen location (see deliveryFor) and the total to pay.
 // delivery and total are null until a location is chosen.
@@ -1557,8 +1558,9 @@ let whatsappOrder = "";
 // An order already taken to WhatsApp (see lastOrder) may still be in the bag.
 // While it is the one prepared on this page, its steps end with "All done? …
 // Empty my bag". Otherwise, on a later visit or once the bag has changed, a
-// note under the teas says so and offers to take it out, so it isn't ordered
-// twice by mistake. Under them, so that it never moves their buttons.
+// note under the total says so and offers to take it out, so it isn't ordered
+// twice by mistake. Down there it never moves the teas' buttons, nor comes up
+// under a finger that presses Remove twice.
 function showSent() {
   const last = lastOrder(),
     left = last && !last.done ? leftInBag(last.items) : "",
@@ -1649,10 +1651,12 @@ function renderCart() {
           [gone] = bag.splice(i, 1);
         if (!saveBag()) toast(bagNotKept);
         bagChanged();
+        pausePresses();
         // Keep the keyboard in the bag: on the next tea's Remove, else the
         // one before, else the bag's heading.
         const removes = items.querySelectorAll("[data-remove]");
-        (removes[Math.min(i, removes.length - 1)] || $("#bag-title")).focus();
+        if (removes.length) removes[Math.min(i, removes.length - 1)].focus();
+        else toBagTitle();
         bagStatus(`${gone.name} removed.`);
       }),
   );
@@ -2218,27 +2222,32 @@ if (page === "checkout") {
   // its other end shows, so its total and links can be reached.
   {
     const panel = $(".checkout-layout > aside"),
-      root = document.documentElement;
-    let top = 30,
-      lastY = scrollY,
+      root = document.documentElement,
+      // Where its top is now, and where it is once its lower end shows.
+      top = () => parseFloat(panel.style.top || 30),
+      lowest = () => Math.min(30, innerHeight - panel.offsetHeight - 30),
+      place = (y) => (panel.style.top = y + "px");
+    let lastY = scrollY,
       height = root.scrollHeight;
     addEventListener(
       "scroll",
       () => {
-        const end = Math.min(30, innerHeight - panel.offsetHeight - 30),
+        const end = lowest(),
           // Not when the page itself grew or shrank: a button just pressed in
           // the bag stays under the pointer.
           move = root.scrollHeight === height ? scrollY - lastY : 0;
         lastY = scrollY;
         height = root.scrollHeight;
-        top =
-          top < end
-            ? Math.min(end, top + Math.abs(move))
-            : Math.min(30, Math.max(end, top - move));
-        panel.style.top = top + "px";
+        place(
+          top() < end
+            ? Math.min(end, top() + Math.abs(move))
+            : Math.min(30, Math.max(end, top() - move)),
+        );
       },
       { passive: true },
     );
+    // A window made taller shows more of it straight away.
+    addEventListener("resize", () => place(Math.max(lowest(), top())));
   }
   $("#customer-delivery").addEventListener("change", renderTotals);
   // Coming back to the page, the browser may fill the form in again by
@@ -2674,20 +2683,16 @@ function whatsappRef(order, now = new Date()) {
     code
   );
 }
-// The number for the order as it now stands. An order finished today and then
-// ordered again ("Order again") is a new order, though it reads the same: its
-// number is worked out from the finished one's, so the two can be told apart.
+// The number for the order as it now stands. Once an order has been finished
+// today, the next one from this browser is a second order, even if it reads the
+// same ("Order again"): its number ends in -2, the one after that in -3.
 function orderNumber(order) {
-  const last = lastOrder(),
-    first = whatsappRef(order);
-  let ref = first;
-  // The last order may itself be the second or third of its kind today.
-  for (let n = 0; last && n < 9; n++) {
-    const next = whatsappRef(order + ref);
-    if (ref === last.ref) return last.done ? next : ref;
-    ref = next;
-  }
-  return first;
+  const ref = whatsappRef(order),
+    last = lastOrder(),
+    today = ref.slice(0, 10); // "WA-261105-"
+  if (!last?.ref.startsWith(today)) return ref;
+  const n = Number(last.ref.split("-")[3] || 1) + (last.done ? 1 : 0);
+  return n > 1 ? ref + "-" + n : ref;
 }
 // The order as it is sent on WhatsApp, from the bag and the customer's details
 // as they stand. showOrder puts its number on top.
@@ -2794,6 +2799,7 @@ function finishOrder() {
   renderCart();
   box.innerHTML = `<span class="eyebrow">ORDER ${esc(ref)}</span><h3 id="order-thanks" aria-level="2">Thank you.</h3><p>We’ll confirm on WhatsApp once we’ve checked your payment, then send your tracking number there. Your bag is empty, ready for next time.</p>`;
   box.classList.remove("hidden");
+  pausePresses();
   box.scrollIntoView({
     behavior: reduced.matches ? "instant" : "smooth",
     block: "center",
@@ -2809,7 +2815,8 @@ function takeOutOrder() {
     last.items.forEach((i) => takeOut(i.name, i.qty));
   }
   bagChanged();
-  $("#bag-title").focus();
+  pausePresses();
+  toBagTitle();
   bagStatus("That order has been taken out of your bag.");
 }
 // "Order again": the last order's teas go back in the bag, at today's prices.
@@ -2824,7 +2831,8 @@ function orderAgain() {
   renderCart();
   // What the top of the page says of the order before, if it still shows.
   $("#payment-result").classList.add("hidden");
-  $("#bag-title").focus();
+  pausePresses();
+  toBagTitle();
   bagStatus("Your last order is back in your bag.");
 }
 // Under a prepared order's amount: how to pay online when that is on, or a
@@ -3114,6 +3122,20 @@ function bagChanged() {
     invalidateOrder();
     renderCart();
   });
+}
+// Taking teas out of the bag, or putting an order back, moves the page: another
+// button or link may now be under the finger. For half a second, as long as a
+// double click may take, nothing takes a press, so that pressing twice does no
+// more than pressing once.
+function pausePresses() {
+  document.body.style.pointerEvents = "none";
+  setTimeout(() => (document.body.style.pointerEvents = ""), 500);
+}
+// The keyboard goes to the bag's heading, which a tall bag on a wide screen may
+// have above the screen: the bag comes back down to show it.
+function toBagTitle() {
+  $(".checkout-layout > aside").style.top = "";
+  $("#bag-title").focus();
 }
 // Make a change to the page and scroll by as much as `el` moved, so that it
 // stays where it was on the screen. (Not every browser does this by itself.)
