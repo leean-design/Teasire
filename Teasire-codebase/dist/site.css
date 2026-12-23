@@ -321,9 +321,6 @@ small,
   padding: 10px 0;
   border-bottom: 1px solid transparent;
 }
-.site-nav a[aria-current="page"] {
-  border-color: var(--green);
-}
 .header-tools {
   display: flex;
   gap: 8px;
@@ -1860,7 +1857,8 @@ body:before,
   .signature-dropdown {
     border-radius: 0;
   }
+  /* Every tea's name fits on one line. */
   .product-details h1 {
-    font-size: 37px;
+    font-size: clamp(31px, 9vw, 37px);
   }
 }
