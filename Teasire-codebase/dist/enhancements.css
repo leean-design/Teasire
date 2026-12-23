@@ -98,19 +98,12 @@ h4 {
   color: #283f36;
 }
 /* The line under the current menu item is an element of its own (.nav-marker),
-   so it can glide to the next page's item when you change page. The link keeps
-   its 2px border, unseen, so nothing shifts. */
-.site-nav a[aria-current="page"] {
-  border-bottom: 2px solid transparent;
-}
+   so it can glide to the next page's item when you change page. */
 .nav-marker {
   position: absolute;
   inset: auto 0 0;
   height: 2px;
   background: #3e5954;
-}
-.site-nav a[aria-current="page"] > .nav-marker {
-  bottom: -2px;
 }
 .logo {
   color: #17201d;
@@ -1765,6 +1758,12 @@ details > summary {
 /* Online payment result on the checkout page, focused when it appears. */
 #payment-result {
   margin-bottom: 30px;
+  padding: 26px 32px;
+}
+@media (max-width: 750px) {
+  #payment-result {
+    padding: 22px;
+  }
 }
 #payment-result:focus {
   outline: none;
@@ -2878,6 +2877,12 @@ html:not(.has-bag) .checkout-layout > aside {
   position: static;
   order: -1;
 }
+/* The thanks for an order just sent (or paid) stands over the empty bag at the
+   same width, its words in line with the bag's. */
+html:not(.has-bag) #payment-result {
+  max-width: 680px;
+  margin-inline: auto;
+}
 /* Tab and screen readers meet the bag's card first too, as it is shown. */
 html:not(.has-bag) .checkout-layout {
   reading-flow: grid-order;
@@ -3059,6 +3064,16 @@ html:not(.has-bag) .pay-card > h3 {
     background-color 0.3s var(--ease-out),
     border-color 0.3s var(--ease-out),
     text-decoration-color 0.3s var(--ease-out);
+}
+/* The header and footer menus: every item is the same height with its words in
+   the middle, so "Signature Blend", which opens, stands level with the links
+   beside it. */
+.site-nav > a,
+.footer-links > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 0;
 }
 /* The header and footer menus: a fine line draws out under the item, in the
    place where the current page's line sits. */
@@ -3365,10 +3380,22 @@ main .grid + p.fine {
   .floats-away .bag-float {
     transform: translateY(calc(100% + 100px));
   }
+  /* At the top of a page the header's own bag is in view, so the round one
+     waits: it fades where it stands, then rests below the screen. */
+  .is-at-top .bag-float {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(calc(100% + 100px));
+    transition:
+      opacity 0.25s,
+      transform 0s 0.25s,
+      visibility 0s 0.25s;
+  }
 }
 @media (max-width: 1100px) and (prefers-reduced-motion: reduce) {
   .whatsapp-float,
-  .bag-float {
+  .bag-float,
+  .is-at-top .bag-float {
     transition: none;
   }
 }
@@ -3377,6 +3404,9 @@ main .grid + p.fine {
 @media (max-width: 750px) {
   .toast {
     bottom: calc(146px + env(safe-area-inset-bottom));
+  }
+  .is-at-top .toast {
+    bottom: calc(85px + env(safe-area-inset-bottom));
   }
   .floats-away .toast {
     bottom: calc(18px + env(safe-area-inset-bottom));
@@ -3480,10 +3510,147 @@ main .grid + p.fine {
   margin: 0;
 }
 
+/* A tea's own line, right under its name on its page and on the wheel's card. */
+.tea-line {
+  margin: 0;
+  font-family: Lora, "Lora fallback", Georgia, serif;
+  line-height: 1.45;
+  color: var(--green);
+}
+.product-details .tea-line {
+  margin-bottom: 16px;
+  font-size: 19px;
+}
+.spin-body .tea-line {
+  margin-bottom: 10px;
+  font-size: 17px;
+}
+/* On short screens the line stands in for the longer description, so the whole
+   card fits without scrolling inside it. */
+@media (max-height: 740px) {
+  .tea-line ~ .spin-intro {
+    display: none;
+  }
+  .tea-line ~ .spin-bag {
+    margin-top: 10px;
+  }
+}
+/* The top of a tea's page: back to its series, and share it. */
+.tea-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+#blend-share {
+  display: inline-block;
+  margin-top: 16px;
+}
+
+/* The bag page, after an order: "Empty my bag" under the steps, the last order
+   under an empty bag, and the note about an order still in the bag. */
+.order-done {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+.order-done p {
+  margin: 0 0 14px;
+}
+.order-done strong {
+  font-weight: 600;
+  color: var(--night);
+}
+.last-order {
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+.last-order .button {
+  margin-top: 22px;
+}
+.sent-note {
+  margin: 0 0 26px;
+}
+.sent-note p {
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+@media (max-width: 750px) {
+  #empty-bag {
+    width: 100%;
+  }
+}
+
+/* Blend Studio on phones and upright tablets: once the live preview has
+   scrolled away, a slim bar at the top keeps the blend in view (its photos,
+   names and ribbon) while the customer goes on choosing (site.js). */
+.blend-bar {
+  display: none;
+}
+@media (max-width: 899px) {
+  .blend-bar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    padding: 9px 6% 14px;
+    background: #fffdf8;
+    box-shadow: 0 6px 24px rgba(6, 13, 12, 0.12);
+    visibility: hidden;
+    transform: translateY(-110%);
+    transition:
+      transform 0.4s var(--ease-out),
+      visibility 0s 0.4s;
+  }
+  .blend-bar.show {
+    visibility: visible;
+    transform: none;
+    transition: transform 0.4s var(--ease-out);
+  }
+  .bar-photos {
+    display: flex;
+  }
+  .bar-photos img {
+    width: 38px;
+    height: 38px;
+    border: 2px solid #fffdf8;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .bar-photos img + img {
+    margin-left: -10px;
+  }
+  .bar-recipe {
+    font-size: 14px;
+    line-height: 1.35;
+    color: var(--night);
+  }
+  .blend-bar .label-ribbon {
+    position: absolute;
+    inset: auto 0 0;
+    height: 5px;
+    border-radius: 0;
+  }
+  /* What the keyboard reaches stops clear of the bar. */
+  .builder-steps :is(button, input, select) {
+    scroll-margin-top: 90px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blend-bar,
+  .blend-bar.show {
+    transition: none;
+  }
+}
+
 /* On paper: the page alone, without its floating buttons. */
 @media print {
   .skip-link,
   .progress,
+  .blend-bar,
   .whatsapp-float,
   .bag-float,
   .whatsapp-panel,

@@ -17,6 +17,10 @@
     if (Array.isArray(saved) && saved.some((i) => i && i.qty >= 10))
       document.documentElement.classList.add("has-bag");
   } catch {}
+  // On tablets the round WhatsApp and bag buttons wait below the screen at the
+  // top of every page (roundButtonsWait in site.js).
+  if (matchMedia("(min-width: 751px) and (max-width: 1100px)").matches)
+    document.documentElement.classList.add("floats-away");
   const FLIGHT = "teasire-flight"; // the tea whose photo is flying to the next page
   const FROM = "teasire-from"; // where the last page sits in the menu, and if its phone menu was open
   // Pages in menu order, left to right (Home first, the bag last); a tea's own
