@@ -196,6 +196,26 @@ if (
   throw new Error(
     `email "${shop.email}" in dist/config/business.json is not a full email address, such as name@example.com.`,
   );
+// A holiday closing: its note shows from two weeks before the first closed day
+// to the end of the last (closedText in site.js, transitions.js). A slip in the
+// dates would show the wrong days, or never take the note down.
+const { from: closedFrom, to: closedTo } = siteConfig.closed || {},
+  realDay = (text) => {
+    const day = /^\d{4}-\d\d-\d\d$/.test(text) ? Date.parse(text) : NaN;
+    return day && new Date(day).toISOString().startsWith(text) ? day : NaN;
+  },
+  closedDays = (realDay(closedTo) - realDay(closedFrom)) / 864e5;
+if ((closedFrom || closedTo) && !(closedDays >= 0 && closedDays <= 60))
+  throw new Error(
+    `The closing dates "${closedFrom}" to "${closedTo}" in dist/config/business.json can't be used. Write the first and the last closed day as year-month-day, such as 2027-02-05 and 2027-02-10, at most 60 days apart, or leave both empty.`,
+  );
+if (closedTo && closedTo < new Date().toISOString().slice(0, 10))
+  console.warn(
+    `The closing dates in dist/config/business.json have passed (${closedTo}), so their note no longer shows.`,
+  );
+const closing = closedFrom
+  ? ` data-closing="${new Date(realDay(closedFrom) - 14 * 864e5).toISOString().slice(0, 10)} ${closedTo}"`
+  : "";
 // The DuitNow QR picture the bag page shows (pagePay.qr): stop before
 // publishing a payment card whose QR is missing, and say when the one named in
 // config/business.json can't be used.
@@ -366,7 +386,7 @@ for (const file of pageFiles()) {
   // The home page is listed at the site's own address, without "index.html".
   const pageUrl = origin + "/" + (file === "index.html" ? "" : file);
   // Meaningful initial HTML is served before the interactive script starts.
-  html = `<!doctype html>\n<html lang="en" class="${startClass}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${base}<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="theme-color" content="#ffffff">${base ? "" : `<link rel="canonical" href="${pageUrl}">`}${noindex ? '<meta name="robots" content="noindex,follow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="Teasire"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${pageUrl}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(imageAlt)}"><meta name="twitter:card" content="summary_large_image">${tea ? teaData(tea, origin + "/" + file, origin + "/assets/clean/" + tea.image + ".webp") : file === "index.html" ? shopData() : ""}<link rel="icon" type="image/png" sizes="192x192" href="assets/teasire-tab-icon.png"><link rel="apple-touch-icon" href="assets/teasire-touch-icon.png">${base ? transitionHead.replace(waitForContent, "") : transitionHead}${file === "index.html" ? heroHead : ""}<link rel="preload" href="assets/fonts/lora.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${versioned("site.css")}"><link rel="stylesheet" href="${versioned("enhancements.css")}"><script src="${versioned("site.js")}" defer${scriptFirst}></script></head><body data-page="${page}"${product ? ' data-product="' + product + '"' : ""}${tea ? ' data-series="' + tea.series + '"' : ""}>${body}</body></html>\n`;
+  html = `<!doctype html>\n<html lang="en" class="${startClass}"${closing}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">${base}<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="theme-color" content="#ffffff">${base ? "" : `<link rel="canonical" href="${pageUrl}">`}${noindex ? '<meta name="robots" content="noindex,follow">' : ""}<meta property="og:type" content="website"><meta property="og:site_name" content="Teasire"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${pageUrl}"><meta property="og:image" content="${image}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(imageAlt)}"><meta name="twitter:card" content="summary_large_image">${tea ? teaData(tea, origin + "/" + file, origin + "/assets/clean/" + tea.image + ".webp") : file === "index.html" ? shopData() : ""}<link rel="icon" type="image/png" sizes="192x192" href="assets/teasire-tab-icon.png"><link rel="apple-touch-icon" href="assets/teasire-touch-icon.png">${base ? transitionHead.replace(waitForContent, "") : transitionHead}${file === "index.html" ? heroHead : ""}<link rel="preload" href="assets/fonts/lora.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/fonts/montserrat.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="${versioned("site.css")}"><link rel="stylesheet" href="${versioned("enhancements.css")}"><script src="${versioned("site.js")}" defer${scriptFirst}></script></head><body data-page="${page}"${product ? ' data-product="' + product + '"' : ""}${tea ? ' data-series="' + tea.series + '"' : ""}>${body}</body></html>\n`;
   fs.writeFileSync(p, html);
   pageCount++;
   if (!noindex) urls.push(pageUrl);

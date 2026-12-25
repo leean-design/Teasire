@@ -42,7 +42,9 @@ small,
 .skip-link:focus {
   transform: none;
 }
-#main-content:focus {
+/* What the page itself moves to (a title, the order just prepared) needs no
+   ring: it can't be pressed. */
+[tabindex="-1"]:focus {
   outline: none;
 }
 a,
@@ -74,9 +76,6 @@ h4 {
   background: #fff;
   backdrop-filter: none;
   border-bottom: 1px solid #e1e5df;
-}
-.site-header.glass:before {
-  display: none;
 }
 .site-nav {
   gap: 32px;
@@ -229,6 +228,7 @@ details > p {
   font-size: 14px;
   line-height: 1.6;
   margin: 22px 0;
+  scroll-margin-top: 24px;
 }
 input,
 select,
@@ -241,6 +241,15 @@ textarea {
   background: #fff;
   border: 1px solid #84938a;
   max-width: 100%;
+}
+/* What a box of the order form still needs, in words under it. */
+.box-note {
+  display: block;
+  margin-top: 8px;
+  color: #9a3b2c;
+}
+[aria-invalid="true"] {
+  border-color: #9a3b2c;
 }
 .option {
   font-size: 13px;
@@ -1151,7 +1160,7 @@ details > summary {
 /* Four teas fill one row on wide screens instead of leaving one alone (every
    name still fits on one line from 960px). */
 @media (min-width: 960px) {
-  .grid:has(> .product:nth-child(4):last-child) {
+  .grid.of-4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
@@ -1763,9 +1772,6 @@ details > summary {
     padding: 22px;
   }
 }
-#payment-result:focus {
-  outline: none;
-}
 #payment-result .button {
   margin-top: 6px;
 }
@@ -1964,6 +1970,10 @@ details > summary {
   box-shadow: 0 30px 70px #00000059;
   color: var(--night);
 }
+/* For browsers without pop-up cards, which would show it empty on the page. */
+.spin-dialog:not([open]) {
+  display: none;
+}
 .spin-dialog::backdrop {
   background: #0b1412a6;
 }
@@ -2150,7 +2160,7 @@ details > summary {
   }
 }
 /* On the Discovery page the wheel follows the title more closely. */
-.page:has(> .discover) > .page-intro {
+body[data-page="discover"] .page-intro {
   margin-bottom: 34px;
 }
 /* The wheel is a square that turns, so its corners can reach past the screen's
@@ -2274,7 +2284,7 @@ body[data-page="checkout"] .bag-float {
 /* Out of the way, and out of reach of the keyboard, under the phone menu and
    behind the open WhatsApp panel. */
 .menu-is-open .bag-float,
-body:has(#whatsapp-panel:not(.hidden)) .bag-float {
+.chat-is-open .bag-float {
   visibility: hidden;
 }
 /* The foot of the page ends clear of both buttons. */
@@ -2342,9 +2352,6 @@ body:has(#whatsapp-panel:not(.hidden)) .bag-float {
   border: 1px solid #dfe5dd;
   background: #f7f8f5;
   scroll-margin-top: 16px;
-}
-.pay-summary:focus {
-  outline: none;
 }
 .pay-summary .eyebrow {
   margin-bottom: 4px;
@@ -2588,9 +2595,6 @@ b {
     border: 0;
     backdrop-filter: none;
   }
-  .footer-signature .signature-dropdown::before {
-    display: none;
-  }
   .footer-signature .signature-dropdown > a {
     padding: 12px 0 !important;
   }
@@ -2634,47 +2638,47 @@ b {
    cards (as the flower teas above them on Home), two and two, centred.
    960-1099px: in one row of four the price and "Add 10" share a line. */
 @media (min-width: 751px) and (max-width: 959px) {
-  .grid:has(> .product:nth-child(4):last-child) {
+  .grid.of-4 {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .grid:has(> .product:nth-child(4):last-child) > .product {
+  .grid.of-4 > .product {
     grid-column: span 2;
   }
-  .grid:has(> .product:nth-child(4):last-child) > .product:nth-child(odd) {
+  .grid.of-4 > .product:nth-child(odd) {
     grid-column: 2 / span 2;
   }
 }
 @media (min-width: 960px) and (max-width: 1099px) {
-  .grid:has(> .product:nth-child(4):last-child) .product-foot > span {
+  .grid.of-4 .product-foot > span {
     flex-basis: auto;
   }
 }
 /* Five teas (the other flower teas under a flower tea's page): the short last
    row sits in the middle instead of leaving a gap on the right. */
 @media (min-width: 751px) {
-  .grid:has(> .product:nth-child(5):last-child) {
+  .grid.of-5 {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .grid:has(> .product:nth-child(5):last-child) > .product {
+  .grid.of-5 > .product {
     grid-column: span 2;
   }
-  .grid:has(> .product:nth-child(5):last-child) > .product:nth-child(4) {
+  .grid.of-5 > .product:nth-child(4) {
     grid-column: 2 / span 2;
   }
 }
 /* Phones, two teas to a row: the odd one out sits in the middle, under five
    teas and under three (the other fruit teas under a fruit tea's page). */
 @media (max-width: 750px) {
-  .grid:has(> .product:nth-child(5):last-child),
-  .grid:has(> .product:nth-child(3):last-child) {
+  .grid.of-5,
+  .grid.of-3 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .grid:has(> .product:nth-child(5):last-child) > .product,
-  .grid:has(> .product:nth-child(3):last-child) > .product {
+  .grid.of-5 > .product,
+  .grid.of-3 > .product {
     grid-column: span 2;
   }
-  .grid:has(> .product:nth-child(5):last-child) > .product:nth-child(5),
-  .grid:has(> .product:nth-child(3):last-child) > .product:nth-child(3) {
+  .grid.of-5 > .product:nth-child(5),
+  .grid.of-3 > .product:nth-child(3) {
     grid-column: 2 / span 2;
   }
 }
@@ -2803,9 +2807,6 @@ b {
 .policy {
   scroll-margin-top: 12px;
 }
-.policy:focus {
-  outline: none;
-}
 /* Arriving from another page, the web fonts can swap in after the jump. The
    browser would then hold the end of the section above in place and push the
    linked section down; leaving that section out keeps the linked one still. */
@@ -2818,9 +2819,7 @@ b {
   }
 }
 @media (min-width: 900px) {
-  /* Only the page with the links: a Policies page saved by the browser before
-     they were added keeps its one column. */
-  .policies:has(> .policy-nav) {
+  .policies {
     max-width: none;
     display: grid;
     grid-template-columns: 190px minmax(0, 700px);
@@ -2881,7 +2880,8 @@ html:not(.has-bag) .checkout-layout > aside {
 }
 /* The thanks for an order just sent (or paid) stands over the empty bag at the
    same width, its words in line with the bag's. */
-html:not(.has-bag) #payment-result {
+html:not(.has-bag) #payment-result,
+html:not(.has-bag) .page > .closed-note {
   max-width: 680px;
   margin-inline: auto;
 }
@@ -3382,16 +3382,18 @@ main .grid + p.fine {
       transform 0.45s var(--ease-out),
       color 0.2s;
   }
+  /* Their own height and 100px more, in two steps: animating a calc() here can
+     stop the whole page in Linux browsers built on WebKit. */
   .floats-away .whatsapp-float,
   .floats-away .bag-float {
-    transform: translateY(calc(100% + 100px));
+    transform: translateY(100%) translateY(100px);
   }
   /* At the top of a page the header's own bag is in view, so the round one
      waits: it fades where it stands, then rests below the screen. */
   .is-at-top .bag-float {
     visibility: hidden;
     opacity: 0;
-    transform: translateY(calc(100% + 100px));
+    transform: translateY(100%) translateY(100px);
     transition:
       opacity 0.25s,
       transform 0s 0.25s,
@@ -3666,6 +3668,157 @@ main .grid + p.fine {
   .blend-bar,
   .blend-bar.show {
     transition: none;
+  }
+}
+
+/* Our Story: the teas and flowers of the Blend Studio, all in one row on
+   computers. On smaller screens the teas make one row and the flowers follow,
+   four to a row on tablets and two on phones, so none is left alone. */
+.meet {
+  margin-top: 100px;
+}
+.meet-list {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  row-gap: 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.meet-list li {
+  grid-column: span 6;
+}
+.meet-list .base {
+  grid-column: span 4;
+}
+.meet-list img {
+  display: block;
+  width: min(96px, 26vw);
+  height: auto;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+}
+/* The longest words may use a little of the space beside them. */
+.meet-list strong,
+.meet-list .tea-notes {
+  display: block;
+  margin: 0 -8px;
+}
+.meet-list strong {
+  font-family: Lora, "Lora fallback", Georgia, serif;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.meet-list .tea-notes {
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+@media (min-width: 640px) {
+  .meet-list li {
+    grid-column: span 3;
+  }
+  .meet-list img {
+    width: 120px;
+  }
+}
+@media (min-width: 1100px) {
+  .meet-list {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .meet-list li,
+  .meet-list .base {
+    grid-column: auto;
+  }
+}
+
+/* A holiday closing's note (closedText in site.js) waits unseen in the page
+   until transitions.js finds the day has come. */
+.closed-note {
+  display: none;
+}
+.closed-soon .closed-note {
+  display: block;
+}
+
+/* Phones from before 2021 know neither aspect-ratio nor inset. Without the
+   first, the wheel and the Blend Studio's round photos have no height; without
+   the second, whatever fills its frame (the shade behind Home's words, the
+   films, the phone menu) lands beside it instead. */
+@supports not (aspect-ratio: 1) {
+  .mobile-menu,
+  .film-hero::before,
+  .film-hero-media,
+  .film-hero-media::after,
+  .story-film video,
+  .trio-photo img,
+  .ribbon-pour,
+  .wheel-disc,
+  .wheel-disc svg {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+  .film-hero-ambient {
+    top: -60px;
+    right: -60px;
+    bottom: -60px;
+    left: -60px;
+  }
+  .blend-bar {
+    top: 0;
+    right: 0;
+    left: 0;
+  }
+  .blend-bar .label-ribbon,
+  .nav-marker {
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+  .wheel::before {
+    content: "";
+    display: block;
+    padding-top: 100%;
+  }
+  .wheel-hub {
+    height: 23%;
+  }
+  .wheel-pointer {
+    height: 10%;
+  }
+  .trio-photo {
+    height: calc(var(--s) * var(--k) * 1px);
+  }
+}
+/* Phones from before 2023 don't know container queries: there the Blend
+   Studio's buttons make room for "Chrysanthemum" by the screen's width, the
+   same steps as above. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 427px) {
+    #builder-fields .options .option {
+      padding-right: 4px;
+      padding-left: 4px;
+    }
+  }
+  @media (max-width: 382px) {
+    #builder-fields .options-main .option,
+    #builder-fields .options-side .option {
+      padding-right: 2px;
+      padding-left: 2px;
+      font-size: 14px;
+    }
+  }
+  @media (max-width: 356px), (min-width: 900px) and (max-width: 979px) {
+    #builder-fields .options-main,
+    #builder-fields .options-side {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
 
