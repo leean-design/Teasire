@@ -236,19 +236,6 @@ small,
     0 15px 45px #3e595413;
   border-radius: 22px;
 }
-.glass:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    ellipse at var(--gx, 20%) var(--gy, 0%),
-    #ffffff75,
-    transparent 55%
-  );
-  pointer-events: none;
-  opacity: 0.7;
-}
 .glass > * {
   position: relative;
 }
@@ -1201,9 +1188,6 @@ body:before {
   margin-top: 10px;
   backdrop-filter: none;
 }
-.mobile-menu .signature-dropdown:before {
-  display: none;
-}
 .mobile-menu .signature-dropdown > a {
   font-size: 19px !important;
   padding: 13px 10px !important;
@@ -1312,9 +1296,6 @@ body:before {
     background: transparent;
     border: 0;
     backdrop-filter: none;
-  }
-  .footer-signature .signature-dropdown:before {
-    display: none;
   }
   .footer-signature .signature-dropdown > a {
     font-size: 10px;

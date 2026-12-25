@@ -17,6 +17,12 @@
     if (Array.isArray(saved) && saved.some((i) => i && i.qty >= 10))
       document.documentElement.classList.add("has-bag");
   } catch {}
+  // A holiday closing (config/business.json): <html> carries the first and the
+  // last day its note shows (.closed-note), by Malaysia's date.
+  const noteDays = (document.documentElement.dataset.closing || "").split(" "),
+    today = new Date(Date.now() + 288e5).toISOString().slice(0, 10);
+  if (noteDays[0] && today >= noteDays[0] && today <= noteDays[1])
+    document.documentElement.classList.add("closed-soon");
   // On tablets the round WhatsApp and bag buttons wait below the screen at the
   // top of every page (roundButtonsWait in site.js).
   if (matchMedia("(min-width: 751px) and (max-width: 1100px)").matches)

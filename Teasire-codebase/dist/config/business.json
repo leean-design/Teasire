@@ -9,6 +9,11 @@
     "facebook": "",
     "tiktok": ""
   },
+  "closed": {
+    "from": "",
+    "to": "",
+    "reason": ""
+  },
   "touchNGo": {
     "enabled": true,
     "merchantName": "LEE AN",
