@@ -1992,7 +1992,8 @@ if (page === "discover") {
     // Things glide to a stop. The spin builds up speed for a moment, then
     // slows down gently over several seconds.
     easeOut = "cubic-bezier(0.22, 1, 0.36, 1)",
-    spinEase = "cubic-bezier(0.2, 0.35, 0.1, 1)";
+    spinCurve = [0.2, 0.35, 0.1, 1],
+    flickCurve = [0.25, 1.6, 0.5, 1];
   // Once the wheel stops, turn the names now on its lower half the right way
   // up (and those now on top back), fading them in at their new angle.
   function uprightNames() {
@@ -2021,9 +2022,51 @@ if (page === "discover") {
         });
     });
   }
-  // The slice under the pointer once the wheel has turned `deg`.
-  const sliceAt = (deg, n) =>
-    Math.floor((((-deg % 360) + 360) % 360) / (360 / n) + 0.5) % n;
+  // Where a cubic-bezier with handles `h1` and `h2` (its x or its y) has got to,
+  // `s` of the way along it; and how far along it gets to `value`, by halving.
+  const along = (h1, h2, s) =>
+      3 * (1 - s) ** 2 * s * h1 + 3 * (1 - s) * s ** 2 * h2 + s ** 3,
+    reach = (h1, h2, value) => {
+      let low = 0,
+        high = 1;
+      for (let i = 0; i < 20; i++) {
+        const s = (low + high) / 2;
+        if (along(h1, h2, s) < value) low = s;
+        else high = s;
+      }
+      return high;
+    };
+  // The pointer's part of a spin: it flicks as each slice's edge passes it. The
+  // wheel's path is known from the start, so all the flicks are worked out then
+  // and handed over as one animation, which the browser runs on its own too.
+  // (Checking the wheel's angle as it turns kept a phone busy all the while.)
+  function flickPointer(from, to, a, duration) {
+    const [x1, y1, x2, y2] = spinCurve,
+      [u1, v1, u2, v2] = flickCurve,
+      length = 180 / duration,
+      passes = [], // when each edge goes by, as a part of the spin's time
+      frames = [{ offset: 0, transform: "none" }];
+    for (let e = (Math.floor(from / a + 0.5) + 0.5) * a; e < to; e += a)
+      passes.push(along(x1, x2, reach(y1, y2, (e - from) / (to - from))));
+    passes.forEach((at, i) => {
+      // While the wheel is fast the next edge cuts a flick short: only the first
+      // part of its curve is played, which is a cubic-bezier of its own.
+      const end = Math.min(at + length, passes[i + 1] ?? 1),
+        s = reach(u1, u2, (end - at) / length),
+        [w, h] = [along(u1, u2, s), along(v1, v2, s)],
+        second = (h1, h2) => 2 * (1 - s) * s * h1 + s ** 2 * h2;
+      frames.push(
+        { offset: at, transform: "none" },
+        {
+          offset: at,
+          transform: "rotate(-24deg)",
+          easing: `cubic-bezier(${[(s * u1) / w, (s * v1) / h, second(u1, u2) / w, second(v1, v2) / h]})`,
+        },
+        { offset: end, transform: `rotate(${(24 * (h - 1)).toFixed(3)}deg)` },
+      );
+    });
+    pointer.animate([...frames, { offset: 1, transform: "none" }], duration);
+  }
   // While the wheel turns, the moods and the spin button wait (they stay
   // focusable, so keyboard users keep their place).
   function setSpinning(on) {
@@ -2034,8 +2077,7 @@ if (page === "discover") {
       else b.removeAttribute("aria-disabled");
   }
   // The wheel turns as an animation the browser runs on its own, so it stays
-  // smooth however busy the page is; each frame, the pointer checks which
-  // slice is under it and flicks as a new one passes.
+  // smooth however busy the page is.
   function spin() {
     if (spinning) return;
     const slices = wheelSlices(moodTeas(mood)),
@@ -2064,34 +2106,17 @@ if (page === "discover") {
     img.src = photo(t);
     img.decode().catch(() => {});
     if (reduced.matches) return land(t, pick, a, mark, to);
-    const turning = disc.animate(
-      [{ transform: `rotate(${from}deg)` }, { transform: `rotate(${to}deg)` }],
-      {
-        duration: again
-          ? 3600 + Math.random() * 400
-          : 5600 + Math.random() * 700,
-        easing: spinEase,
-        fill: "forwards",
-      },
-    );
-    let under = sliceAt(from, n);
-    requestAnimationFrame(function watch() {
-      if (turning.playState !== "running") return;
-      let deg = from;
-      try {
-        const m = new DOMMatrixReadOnly(getComputedStyle(disc).transform);
-        deg = (Math.atan2(m.b, m.a) * 180) / Math.PI;
-      } catch {}
-      const at = sliceAt(deg, n);
-      if (at !== under) {
-        under = at;
-        pointer.animate(
-          [{ transform: "rotate(-24deg)" }, { transform: "none" }],
-          { duration: 180, easing: "cubic-bezier(0.25, 1.6, 0.5, 1)" },
-        );
-      }
-      requestAnimationFrame(watch);
-    });
+    const duration = again
+        ? 3600 + Math.random() * 400
+        : 5600 + Math.random() * 700,
+      turning = disc.animate(
+        [
+          { transform: `rotate(${from}deg)` },
+          { transform: `rotate(${to}deg)` },
+        ],
+        { duration, easing: `cubic-bezier(${spinCurve})`, fill: "forwards" },
+      );
+    flickPointer(from, to, a, duration);
     turning.onfinish = () => {
       disc.style.transform = `rotate(${to % 360}deg)`;
       turning.cancel();
@@ -2589,17 +2614,20 @@ function warmPhoto(e) {
 ["pointerover", "touchstart", "focusin"].forEach((type) =>
   document.addEventListener(type, warmPhoto, { passive: true }),
 );
+// The line at the top of the page that shows how far down it is. Newer browsers
+// move it by themselves (site.css), but not for visitors who prefer less motion:
+// for them every CSS animation is off.
+const lineMovesItself = CSS.supports("animation-timeline", "scroll()");
 let frameQueued = false;
 function frame() {
   frameQueued = false;
   const total = document.documentElement.scrollHeight - innerHeight;
-  $(".progress").style.width = (total > 0 ? (scrollY / total) * 100 : 0) + "%";
+  $(".progress").style.transform = `scaleX(${total > 0 ? scrollY / total : 0})`;
 }
 function requestFrame() {
-  if (!frameQueued) {
-    frameQueued = true;
-    requestAnimationFrame(frame);
-  }
+  if (frameQueued || (lineMovesItself && !reduced.matches)) return;
+  frameQueued = true;
+  requestAnimationFrame(frame);
 }
 addEventListener("scroll", requestFrame, { passive: true });
 addEventListener("resize", requestFrame);
