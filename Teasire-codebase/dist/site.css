@@ -338,13 +338,33 @@ small,
   border-bottom: 1px solid var(--border);
   padding: 12px 0;
 }
+/* How far down the page is. Newer browsers tie the line to the scrolling by
+   themselves; in others site.js stretches it (frame). It never changes its
+   width, which would have the whole page laid out again as it scrolls. */
 .progress {
   position: fixed;
   top: 0;
+  left: 0;
+  width: 100%;
   height: 2px;
   background: var(--green);
   z-index: 50;
-  width: 0;
+  transform: scaleX(0);
+  transform-origin: 0 0;
+}
+@supports (animation-timeline: scroll()) {
+  .progress {
+    animation: page-progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes page-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 .page {
   padding: 150px 6% 90px;

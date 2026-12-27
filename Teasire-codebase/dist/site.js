@@ -2614,17 +2614,20 @@ function warmPhoto(e) {
 ["pointerover", "touchstart", "focusin"].forEach((type) =>
   document.addEventListener(type, warmPhoto, { passive: true }),
 );
+// The line at the top of the page that shows how far down it is. Newer browsers
+// move it by themselves (site.css), but not for visitors who prefer less motion:
+// for them every CSS animation is off.
+const lineMovesItself = CSS.supports("animation-timeline", "scroll()");
 let frameQueued = false;
 function frame() {
   frameQueued = false;
   const total = document.documentElement.scrollHeight - innerHeight;
-  $(".progress").style.width = (total > 0 ? (scrollY / total) * 100 : 0) + "%";
+  $(".progress").style.transform = `scaleX(${total > 0 ? scrollY / total : 0})`;
 }
 function requestFrame() {
-  if (!frameQueued) {
-    frameQueued = true;
-    requestAnimationFrame(frame);
-  }
+  if (frameQueued || (lineMovesItself && !reduced.matches)) return;
+  frameQueued = true;
+  requestAnimationFrame(frame);
 }
 addEventListener("scroll", requestFrame, { passive: true });
 addEventListener("resize", requestFrame);
