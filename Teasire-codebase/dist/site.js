@@ -1447,8 +1447,8 @@ function upcoming(kind) {
   const c = content[kind];
   return `<div class="page">${intro(c[0], c[1], c[2])}<div class="split"><img ${photoAttrs(teas[kind === "gifts" ? 2 : 0], "large")} alt="${kind === "gifts" ? "Rose tea for a thoughtful gift" : "Jasmine tea and botanical flowers"}"><div class="panel glass"><span class="eyebrow">COMING SOON</span><h2>${c[3]}</h2><p>${c[4]}</p><a class="button" href="blend-studio.html">Create a personal blend ↗</a></div></div></div>`;
 }
-// Shop policies. The owner confirmed the packing and delivery times, returns and
-// refunds on 28 December 2026. Cancellations and terms are as first drafted.
+// Shop policies. The owner confirmed the packing and delivery times, returns,
+// refunds and cancellations on 28 December 2026. The terms are as first drafted.
 function policies() {
   return `<div class="page">${intro("SHOP POLICIES", "The small print.", "How ordering, delivery, returns and your details work at Teasire.")}<div class="policies">
 <nav class="policy-nav" aria-label="On this page"><a href="#delivery">Delivery</a><a href="#returns">Returns & refunds</a><a href="#cancellations">Cancellations</a><a href="#terms">Terms of sale</a><a href="#privacy">Privacy</a><a href="#contact">Contact</a></nav>
